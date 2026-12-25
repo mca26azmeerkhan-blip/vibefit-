@@ -6,14 +6,14 @@
 <title>VibeFit AI — Live Mobile Preview</title>
 <style>
   :root {
-    --bg: #ece9f2;
-    --surface: #f7f6fa;
+    --bg: #faf7f2;
+    --surface: #fffdfb;
     --card: #ffffff;
-    --ink: #171322;
-    --muted: #676174;
-    --line: #e7e3ef;
-    --plum: #1f1635;
-    --plum2: #542c66;
+    --ink: #271b20;
+    --muted: #715c62;
+    --line: #e9dfd6;
+    --plum: #6d2045;
+    --plum2: #8a365e;
     --myntra: #ff3f6c;
     --flipkart: #2874f0;
     --amazon: #232f3e;
@@ -24,7 +24,7 @@
   body {
     margin: 0;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-    background: radial-gradient(circle at top, #f7f3ff 0%, var(--bg) 55%, #e2dce9 100%);
+    background: radial-gradient(circle at top, #fff8f2 0%, var(--bg) 55%, #eedfe5 100%);
     color: var(--ink);
     min-height: 100vh;
     display: flex;
@@ -36,7 +36,7 @@
     max-width: 440px;
     background: var(--surface);
     border-radius: 34px;
-    box-shadow: 0 28px 80px rgba(24, 14, 48, 0.22), 0 0 0 8px #181420;
+    box-shadow: 0 28px 80px rgba(77, 29, 55, 0.22), 0 0 0 8px #2d1723;
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -98,7 +98,7 @@
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
-    background: #ece8f3;
+    background: #f3e8ed;
     padding: 4px;
     border-radius: 14px;
   }
@@ -127,7 +127,7 @@
     background: #fff;
     outline: none;
   }
-  textarea:focus { border-color: var(--plum2); box-shadow: 0 0 0 3px rgba(84,44,102,0.12); }
+  textarea:focus { border-color: var(--plum2); box-shadow: 0 0 0 3px rgba(109,32,69,0.12); }
   .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
   .chip {
     border: 1px solid var(--line);
@@ -155,7 +155,7 @@
     font-size: 15px;
     font-weight: 800;
     cursor: pointer;
-    box-shadow: 0 10px 24px rgba(31,22,53,0.22);
+    box-shadow: 0 10px 24px rgba(109,32,69,0.22);
     transition: transform 0.1s ease;
   }
   .cta:active { transform: scale(0.985); }
@@ -384,13 +384,16 @@
 
 <script>
 const VIBES = [
-  ["Beach Day", "I want a relaxed beach-day outfit with shorts, sandals, and sun accessories"],
-  ["Hotel Date Night", "I need a classy outfit for a date night at a hotel"],
-  ["Gym / Sports", "I need dress for sport gym workout"],
-  ["Office Interview", "Smart formal look for an office interview"],
-  ["College Casual", "Trendy everyday outfit for college campus"],
-  ["Wedding / Ethnic", "Traditional Indian festive look for a wedding"],
-  ["Party Night", "Bold stylish outfit for a rooftop party night"],
+  ["Beach", "I want a relaxed beach-day outfit with shorts, sandals, and sun accessories"],
+  ["Office", "Smart formal look for an office interview"],
+  ["Temple", "Traditional Indian outfit for a temple puja"],
+  ["Gym", "I need an outfit for a gym workout"],
+  ["Party", "Bold stylish outfit for a rooftop party night"],
+  ["Hotel", "I need a classy outfit for a date night at a hotel"],
+  ["College", "Trendy everyday outfit for college campus"],
+  ["Wedding", "Traditional Indian festive look for a wedding"],
+  ["Cafe", "A relaxed smart-casual outfit for brunch at a cafe"],
+  ["Restaurant", "A polished date-night outfit for dinner at a restaurant"],
 ];
 const COLORS = ["Black","White","Navy Blue","Beige","Maroon","Olive","Brown","Pink"];
 
@@ -512,7 +515,7 @@ function renderResults() {
   const tileHtml = (it, pinNo, style="") => `
     <div onclick="openSwap('${it.slot}', ${it.id})" style="cursor:pointer;position:relative;background:#fff;border-radius:16px;border:1px solid #ece6dc;overflow:hidden;padding:8px;${style}">
       <img src="${it.image_url}" alt="${escapeHtml(it.name)}" style="width:100%;height:100%;object-fit:contain;display:block;" />
-      <span style="position:absolute;top:6px;left:6px;width:21px;height:21px;border-radius:50%;background:#1f1635;color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;">${pinNo}</span>
+      <span style="position:absolute;top:6px;left:6px;width:21px;height:21px;border-radius:50%;background:var(--plum);color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;">${pinNo}</span>
       <span class="pbadge p-${it.platform}" style="top:auto;left:auto;bottom:6px;right:6px;font-size:8.5px;padding:2px 6px;">${it.platform}</span>
     </div>`;
 
@@ -558,10 +561,10 @@ function renderResults() {
     <div style="background:#faf7f2;border:1px solid #eae2d6;border-radius:24px;padding:13px;box-shadow:0 12px 30px rgba(0,0,0,0.06);">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
         <div>
-          <div style="font-size:10px;letter-spacing:1.3px;font-weight:800;color:#6b5b7b;text-transform:uppercase;">${outfit.title}</div>
-          <div style="font-size:17px;font-weight:900;color:#1f1635;text-transform:uppercase;">${intent.venue === 'beach' ? 'Beach Day' : intent.occasion.replace(/_/g, " ")} EDIT</div>
+          <div style="font-size:10px;letter-spacing:1.3px;font-weight:800;color:#8a4b6d;text-transform:uppercase;">${outfit.title}</div>
+          <div style="font-size:17px;font-weight:900;color:var(--plum);text-transform:uppercase;">${intent.venue === 'beach' ? 'Beach Day' : intent.occasion.replace(/_/g, " ")} EDIT</div>
         </div>
-        <button class="heart-btn ${isSaved?'saved':''}" style="background:#fff;color:${isSaved?'#ff3f6c':'#1f1635'};" onclick="toggleFav()">${isSaved?'♥':'♡'}</button>
+        <button class="heart-btn ${isSaved?'saved':''}" style="background:#fff;color:${isSaved?'#ff3f6c':'var(--plum)'};" onclick="toggleFav()">${isSaved?'♥':'♡'}</button>
       </div>
       ${collageInner}
       <div style="margin-top:10px;background:#fff;border-radius:13px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;">
@@ -570,19 +573,19 @@ function renderResults() {
           <div>${paletteDots}</div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:18px;font-weight:900;color:#1f1635;">₹${outfit.total_inr.toLocaleString("en-IN")}</div>
+          <div style="font-size:18px;font-weight:900;color:var(--plum);">₹${outfit.total_inr.toLocaleString("en-IN")}</div>
           <div style="font-size:10px;font-weight:700;color:${outfit.within_budget?'var(--ok)':'var(--warn)'};">Style score ${outfit.match_score.toFixed(0)}/100 • ${outfit.within_budget ? 'In Budget' : 'Slightly Over'}</div>
         </div>
       </div>
     </div>
     ${propNotice}
-    <div style="font-size:14px;font-weight:800;color:#1f1635;margin:14px 0 8px;">Shop &amp; Swap This Look</div>
+    <div style="font-size:14px;font-weight:800;color:var(--plum);margin:14px 0 8px;">Shop &amp; Swap This Look</div>
     <div style="display:flex;flex-direction:column;gap:9px;">
       ${items.map((item, idx) => `
         <div style="background:#fff;border:1px solid #e7e1d8;border-radius:14px;padding:9px;display:flex;align-items:center;gap:10px;">
           <div style="position:relative;width:54px;height:68px;background:#faf8f5;border:1px solid #ece6dc;border-radius:10px;padding:3px;flex-shrink:0;">
             <img src="${item.image_url}" alt="${escapeHtml(item.name)}" style="width:100%;height:100%;object-fit:contain;" />
-            <span style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#1f1635;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">${idx+1}</span>
+            <span style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--plum);color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">${idx+1}</span>
           </div>
           <div style="flex:1;min-width:0;">
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
@@ -590,7 +593,7 @@ function renderResults() {
               <span style="font-size:10px;color:#666;font-weight:600;">${item.article_type}</span>
             </div>
             <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</div>
-            <div style="font-size:11.5px;font-weight:800;color:#1f1635;">₹${item.price_inr.toLocaleString("en-IN")} • ${item.base_color}</div>
+            <div style="font-size:11.5px;font-weight:800;color:var(--plum);">₹${item.price_inr.toLocaleString("en-IN")} • ${item.base_color}</div>
             ${item.item_only_note ? `<div style="font-size:9.5px;color:#9b5b00;font-weight:600;">${item.item_only_note}</div>` : ""}
           </div>
           <div style="display:flex;flex-direction:column;gap:5px;">

@@ -1,6 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibefit_app/main.dart';
+import 'package:vibefit_app/services/api_service.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -9,12 +11,43 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('VibeFit home screen loads', (WidgetTester tester) async {
+  testWidgets(
+      'first launch welcomes and continues to the connected home screen',
+      (WidgetTester tester) async {
     await tester.pumpWidget(const VibeFitApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('VibeFit AI'), findsOneWidget);
-    expect(find.text('Shopping For'), findsOneWidget);
-    expect(find.text('Describe Your Occasion & Vibe'), findsOneWidget);
+    expect(find.text('Your plans.\nYour style.'), findsOneWidget);
+    final continueButton = find.widgetWithText(FilledButton, 'Build my look');
+    expect(tester.widget<FilledButton>(continueButton).onPressed, isNotNull);
+    await tester.tap(continueButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Where are you\ngoing today?'), findsOneWidget);
+    expect(find.text('Pick an occasion'), findsOneWidget);
+    expect(find.text('Show my looks →'), findsOneWidget);
+  });
+
+  testWidgets('returning users skip the welcome screen',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({'vibefit_welcome_seen': true});
+    await tester.pumpWidget(const VibeFitApp());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Where are you\ngoing today?'), findsOneWidget);
+    expect(find.text('Your plans.\nYour style.'), findsNothing);
+  });
+
+  test(
+      'backend URL normalization strips trailing slash and rejects invalid URL',
+      () {
+    expect(
+      ApiService.normalizeBaseUrl(' http://localhost:8000/ '),
+      'http://localhost:8000',
+    );
+    expect(
+      () => ApiService.normalizeBaseUrl('localhost:8000'),
+      throwsFormatException,
+    );
   });
 }

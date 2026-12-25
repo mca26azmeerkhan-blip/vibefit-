@@ -10,8 +10,54 @@ class ApiService {
   String baseUrl;
 
   ApiService({String? baseUrl})
-      : baseUrl = baseUrl ??
-            (kIsWeb ? 'http://localhost:8000' : 'http://10.0.2.2:8000');
+      : baseUrl = normalizeBaseUrl(
+          baseUrl ??
+              (kIsWeb ? 'http://localhost:8000' : 'http://10.0.2.2:8000'),
+        );
+
+  static String normalizeBaseUrl(String value) {
+    final trimmed = value.trim();
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null ||
+        !uri.hasAuthority ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw const FormatException(
+        'Enter a backend URL such as http://localhost:8000.',
+      );
+    }
+    return trimmed.replaceFirst(RegExp(r'/+$'), '');
+  }
+
+  Uri _endpoint(String path) => Uri.parse('${normalizeBaseUrl(baseUrl)}$path');
+
+  static String _errorMessage(http.Response response) {
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map<String, dynamic> && body['detail'] is String) {
+        return body['detail'] as String;
+      }
+    } on FormatException {
+      // Fall back to the HTTP status when the server does not return JSON.
+    }
+    return 'HTTP ${response.statusCode}';
+  }
+
+  Future<void> checkHealth() async {
+    final response = await http
+        .get(_endpoint('/health'))
+        .timeout(const Duration(seconds: 8));
+    if (response.statusCode != 200) {
+      throw Exception(
+          'Backend health check failed: ${_errorMessage(response)}');
+    }
+    final body = jsonDecode(response.body);
+    if (body is! Map<String, dynamic> || body['status'] != 'ok') {
+      throw const FormatException(
+          'Backend returned an unexpected health response.');
+    }
+  }
 
   Future<RecommendResponse> recommend({
     required String query,
@@ -20,21 +66,22 @@ class ApiService {
     String? preferredColor,
     int nOutfits = 3,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/recommend');
-    final resp = await http.post(
-      uri,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'query': query,
-        'gender': gender,
-        'budget_inr': budgetInr,
-        if (preferredColor != null && preferredColor.isNotEmpty)
-          'preferred_color': preferredColor,
-        'n_outfits': nOutfits,
-      }),
-    );
+    final resp = await http
+        .post(
+          _endpoint('/api/recommend'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'query': query,
+            'gender': gender,
+            'budget_inr': budgetInr,
+            if (preferredColor != null && preferredColor.isNotEmpty)
+              'preferred_color': preferredColor,
+            'n_outfits': nOutfits,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
     if (resp.statusCode != 200) {
-      throw Exception('API error (${resp.statusCode}): ${resp.body}');
+      throw Exception('Recommendation failed: ${_errorMessage(resp)}');
     }
     return RecommendResponse.fromJson(
       jsonDecode(resp.body) as Map<String, dynamic>,
@@ -49,26 +96,27 @@ class ApiService {
     List<int> excludeIds = const [],
     int topK = 5,
   }) async {
-    final uri = Uri.parse('$baseUrl/api/swap');
-    final resp = await http.post(
-      uri,
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({
-        'gender': intent.gender,
-        'occasion': intent.occasion,
-        'venue': intent.venue,
-        'formality_target': intent.formalityTarget,
-        'budget_inr': intent.budgetInr,
-        'allowed_usages': intent.allowedUsages,
-        'outfit_item_ids': outfit.items.map((e) => e.id).toList(),
-        'slot_to_swap': slotToSwap,
-        'item_id_to_swap': itemIdToSwap,
-        'exclude_ids': excludeIds,
-        'top_k': topK,
-      }),
-    );
+    final resp = await http
+        .post(
+          _endpoint('/api/swap'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'gender': intent.gender,
+            'occasion': intent.occasion,
+            'venue': intent.venue,
+            'formality_target': intent.formalityTarget,
+            'budget_inr': intent.budgetInr,
+            'allowed_usages': intent.allowedUsages,
+            'outfit_item_ids': outfit.items.map((e) => e.id).toList(),
+            'slot_to_swap': slotToSwap,
+            'item_id_to_swap': itemIdToSwap,
+            'exclude_ids': excludeIds,
+            'top_k': topK,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
     if (resp.statusCode != 200) {
-      throw Exception('Swap error (${resp.statusCode}): ${resp.body}');
+      throw Exception('Swap failed: ${_errorMessage(resp)}');
     }
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
     return (data['candidates'] as List)

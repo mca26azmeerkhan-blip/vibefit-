@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/vibefit_models.dart';
 import '../services/api_service.dart';
+import '../widgets/product_image.dart';
 import '../widgets/swap_sheet.dart';
 
 class MoodBoardScreen extends StatefulWidget {
@@ -19,6 +20,9 @@ class MoodBoardScreen extends StatefulWidget {
 }
 
 class _MoodBoardScreenState extends State<MoodBoardScreen> {
+  static const _wine = Color(0xFF6D2045);
+  static const _cream = Color(0xFFFAF7F2);
+
   late PageController _pageController;
   int _currentPage = 0;
   final Set<int> _savedBoards = {};
@@ -81,7 +85,9 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
+        useSafeArea: true,
         backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: 720),
         builder: (sheetCtx) => SwapSheet(
           slot: item.slot,
           currentItem: item,
@@ -128,12 +134,10 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
     final outfits = widget.response.outfits;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF3EFEA),
+      backgroundColor: _cream,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF3EFEA),
-        elevation: 0,
         title: const Text(
-          'Outfit Mood Board',
+          'Your outfit edit',
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
@@ -153,7 +157,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
       // Keep product photos at a useful size on wide browser screens.
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
+          constraints: const BoxConstraints(maxWidth: 720),
           child: Column(
             children: [
               // Compact intent summary pills
@@ -193,7 +197,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                               color: selected ? Colors.white : Colors.black87,
                             ),
                           ),
-                          selectedColor: const Color(0xFF1F1635),
+                          selectedColor: _wine,
                           backgroundColor: Colors.white,
                           onSelected: (_) {
                             _pageController.animateToPage(
@@ -265,7 +269,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
-                              color: Color(0xFF1F1635),
+                              color: _wine,
                             ),
                           ),
                           const SizedBox(height: 10),
@@ -331,7 +335,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                         fontSize: 11,
                         letterSpacing: 1.4,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF6B5B7B),
+                        color: Color(0xFF8A4B6D),
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -340,7 +344,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF1F1635),
+                        color: _wine,
                         letterSpacing: -0.3,
                       ),
                     ),
@@ -348,6 +352,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                 ),
               ),
               IconButton.filledTonal(
+                tooltip: isSaved ? 'Remove saved look' : 'Save this look',
                 onPressed: () {
                   setState(() {
                     if (isSaved) {
@@ -530,7 +535,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
-                        color: Color(0xFF1F1635),
+                        color: _wine,
                       ),
                     ),
                     Text(
@@ -569,13 +574,11 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
           children: [
             Padding(
               padding: EdgeInsets.all(isHero ? 10 : 8),
-              child: Image.network(
-                item.imageUrl,
+              child: ProductImage(
+                imageUrl: item.imageUrl,
+                semanticLabel: item.name,
                 fit: BoxFit.contain,
-                filterQuality: FilterQuality.high,
-                errorBuilder: (_, __, ___) => const Center(
-                  child: Icon(Icons.checkroom, size: 32, color: Colors.grey),
-                ),
+                fallbackIconSize: 32,
               ),
             ),
             // Numbered Shop-the-Look Pin dot
@@ -587,7 +590,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                 height: 22,
                 alignment: Alignment.center,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF1F1635),
+                  color: _wine,
                   shape: BoxShape.circle,
                 ),
                 child: Text(
@@ -650,11 +653,11 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Colors.grey.shade200),
                 ),
-                child: Image.network(
-                  item.imageUrl,
+                child: ProductImage(
+                  imageUrl: item.imageUrl,
+                  semanticLabel: item.name,
                   fit: BoxFit.contain,
-                  filterQuality: FilterQuality.high,
-                  errorBuilder: (_, __, ___) => const Icon(Icons.checkroom),
+                  fallbackIconSize: 24,
                 ),
               ),
               Positioned(
@@ -665,7 +668,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   height: 17,
                   alignment: Alignment.center,
                   decoration: const BoxDecoration(
-                    color: Color(0xFF1F1635),
+                    color: _wine,
                     shape: BoxShape.circle,
                   ),
                   child: Text(
@@ -729,7 +732,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: Color(0xFF1F1635),
+                    color: _wine,
                   ),
                 ),
                 if (item.itemOnlyNote != null)
@@ -786,7 +789,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 13, color: const Color(0xFF42275A)),
+            Icon(icon, size: 13, color: _wine),
             const SizedBox(width: 4),
             Text(
               label,
