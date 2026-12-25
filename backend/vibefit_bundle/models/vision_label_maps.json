@@ -1,0 +1,25 @@
+{
+  "slot_classes": [
+    "accessory",
+    "bottom",
+    "footwear",
+    "onepiece",
+    "outerwear",
+    "top"
+  ],
+  "usage_classes": [
+    "casual",
+    "ethnic",
+    "formal",
+    "party",
+    "smart_casual",
+    "sports"
+  ],
+  "gender_classes": [
+    "Men",
+    "Unisex",
+    "Women"
+  ],
+  "img_size": 160,
+  "emb_dim": 128
+}

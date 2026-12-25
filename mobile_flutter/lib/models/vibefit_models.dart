@@ -1,0 +1,175 @@
+class ProductCard {
+  final int id;
+  final String name;
+  final String slot;
+  final String articleType;
+  final String gender;
+  final String baseColor;
+  final String colorHex;
+  final String pattern;
+  final String usage;
+  final int formality;
+  final String season;
+  final String platform;
+  final int priceInr;
+  final String buyUrl;
+  final String imageUrl;
+  final String? itemOnlyNote;
+
+  const ProductCard({
+    required this.id,
+    required this.name,
+    required this.slot,
+    required this.articleType,
+    required this.gender,
+    required this.baseColor,
+    this.colorHex = '#6B6B76',
+    required this.pattern,
+    required this.usage,
+    required this.formality,
+    required this.season,
+    required this.platform,
+    required this.priceInr,
+    required this.buyUrl,
+    required this.imageUrl,
+    this.itemOnlyNote,
+  });
+
+  factory ProductCard.fromJson(Map<String, dynamic> j) => ProductCard(
+        id: j['id'] as int,
+        name: j['name'] as String,
+        slot: j['slot'] as String,
+        articleType: j['article_type'] as String,
+        gender: j['gender'] as String,
+        baseColor: j['base_color'] as String,
+        colorHex: (j['color_hex'] as String?) ?? '#6B6B76',
+        pattern: j['pattern'] as String,
+        usage: j['usage'] as String,
+        formality: j['formality'] as int,
+        season: j['season'] as String,
+        platform: j['platform'] as String,
+        priceInr: j['price_inr'] as int,
+        buyUrl: j['buy_url'] as String,
+        imageUrl: j['image_url'] as String,
+        itemOnlyNote: j['item_only_note'] as String?,
+      );
+}
+
+class ParsedIntent {
+  final String rawQuery;
+  final String gender;
+  final String occasion;
+  final String venue;
+  final String styleVibe;
+  final int formalityTarget;
+  final List<String> allowedUsages;
+  final String? preferredColor;
+  final int budgetInr;
+
+  const ParsedIntent({
+    required this.rawQuery,
+    required this.gender,
+    required this.occasion,
+    required this.venue,
+    required this.styleVibe,
+    required this.formalityTarget,
+    required this.allowedUsages,
+    this.preferredColor,
+    required this.budgetInr,
+  });
+
+  factory ParsedIntent.fromJson(Map<String, dynamic> j) => ParsedIntent(
+        rawQuery: j['raw_query'] as String,
+        gender: j['gender'] as String,
+        occasion: j['occasion'] as String,
+        venue: j['venue'] as String,
+        styleVibe: j['style_vibe'] as String,
+        formalityTarget: j['formality_target'] as int,
+        allowedUsages: List<String>.from(j['allowed_usages'] as List),
+        preferredColor: j['preferred_color'] as String?,
+        budgetInr: j['budget_inr'] as int,
+      );
+}
+
+class MoodBoardOutfit {
+  final int outfitNo;
+  final String title;
+  double matchScore;
+  int totalInr;
+  bool withinBudget;
+  List<String> platformsUsed;
+  List<ProductCard> items;
+
+  MoodBoardOutfit({
+    required this.outfitNo,
+    required this.title,
+    required this.matchScore,
+    required this.totalInr,
+    required this.withinBudget,
+    required this.platformsUsed,
+    required this.items,
+  });
+
+  factory MoodBoardOutfit.fromJson(Map<String, dynamic> j) => MoodBoardOutfit(
+        outfitNo: j['outfit_no'] as int,
+        title: j['title'] as String,
+        matchScore: (j['match_score'] as num).toDouble(),
+        totalInr: j['total_inr'] as int,
+        withinBudget: j['within_budget'] as bool,
+        platformsUsed: List<String>.from(j['platforms_used'] as List),
+        items: (j['items'] as List)
+            .map((e) => ProductCard.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+}
+
+class RecommendResponse {
+  final ParsedIntent intent;
+  final List<MoodBoardOutfit> outfits;
+  final bool usingTrainedModels;
+  final String priceNote;
+
+  const RecommendResponse({
+    required this.intent,
+    required this.outfits,
+    required this.usingTrainedModels,
+    required this.priceNote,
+  });
+
+  factory RecommendResponse.fromJson(Map<String, dynamic> j) =>
+      RecommendResponse(
+        intent: ParsedIntent.fromJson(j['intent'] as Map<String, dynamic>),
+        outfits: (j['outfits'] as List)
+            .map((e) => MoodBoardOutfit.fromJson(e as Map<String, dynamic>))
+            .toList(),
+        usingTrainedModels: j['using_trained_models'] as bool,
+        priceNote: j['price_note'] as String,
+      );
+}
+
+class SwapCandidate {
+  final ProductCard item;
+  final double newMatchScore;
+  final double pairScore;
+  final int newTotalInr;
+  final bool withinBudget;
+  final String reason;
+
+  const SwapCandidate({
+    required this.item,
+    required this.newMatchScore,
+    required this.pairScore,
+    required this.newTotalInr,
+    required this.withinBudget,
+    required this.reason,
+  });
+
+  factory SwapCandidate.fromJson(Map<String, dynamic> j) => SwapCandidate(
+        item: ProductCard.fromJson(j['item'] as Map<String, dynamic>),
+        newMatchScore: (j['new_match_score'] as num).toDouble(),
+        pairScore: (j['pair_score'] as num).toDouble(),
+        newTotalInr: j['new_total_inr'] as int,
+        withinBudget: j['within_budget'] as bool,
+        reason: j['reason'] as String,
+      );
+}

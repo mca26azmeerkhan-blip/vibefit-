@@ -1,0 +1,121 @@
+from typing import List, Literal, Optional
+
+from pydantic import BaseModel, Field, field_validator
+
+
+Gender = Literal["Men", "Women"]
+ProductGender = Literal["Men", "Women", "Unisex"]
+Slot = Literal["top", "bottom", "footwear", "accessory", "onepiece", "outerwear"]
+Usage = Literal["casual", "ethnic", "formal", "party", "smart_casual", "sports"]
+Platform = Literal["Myntra", "Flipkart", "Amazon"]
+Occasion = Literal["casual", "date_night", "ethnic", "formal", "party", "smart_casual", "sports"]
+Venue = Literal[
+    "general", "beach", "hotel", "rooftop", "office", "temple", "gym",
+    "club", "travel", "restaurant", "cafe", "campus", "wedding_hall",
+]
+StyleVibe = Literal["bold", "classy", "ethnic", "minimal", "sporty", "streetwear"]
+
+
+class RecommendRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=500, example="I need a dress for a date night at a hotel under 4000")
+    gender: Optional[Gender] = Field(None, description="Men, Women, or None (auto-detect)")
+    budget_inr: Optional[int] = Field(None, ge=500, le=50000)
+    preferred_color: Optional[str] = Field(None, max_length=40)
+    n_outfits: int = Field(3, ge=1, le=5)
+
+    @field_validator("query")
+    @classmethod
+    def query_must_not_be_blank(cls, value: str) -> str:
+        value = value.strip()
+        if len(value) < 2:
+            raise ValueError("query must contain at least two non-space characters")
+        return value
+
+
+class SwapRequest(BaseModel):
+    gender: Gender = Field(..., example="Men")
+    occasion: Occasion = Field(..., example="date_night")
+    venue: Venue = Field("general", example="hotel")
+    formality_target: int = Field(4, ge=1, le=5)
+    budget_inr: int = Field(4000, ge=500, le=50000)
+    allowed_usages: List[Usage] = Field(
+        default_factory=lambda: ["party", "smart_casual", "formal"],
+        min_length=1,
+        max_length=6,
+    )
+    outfit_item_ids: List[int] = Field(..., min_length=2, max_length=5)
+    slot_to_swap: Slot = Field(..., example="top")
+    item_id_to_swap: Optional[int] = Field(None, description="Exact board item to replace; disambiguates repeated accessory slots.")
+    exclude_ids: List[int] = Field(default_factory=list)
+    top_k: int = Field(5, ge=1, le=10)
+
+    @field_validator("outfit_item_ids")
+    @classmethod
+    def outfit_ids_must_be_unique(cls, value: List[int]) -> List[int]:
+        if len(value) != len(set(value)):
+            raise ValueError("outfit_item_ids must not contain duplicates")
+        return value
+
+
+class ProductCard(BaseModel):
+    id: int
+    name: str
+    slot: Slot
+    article_type: str
+    gender: ProductGender
+    base_color: str
+    color_hex: str = "#6B6B76"
+    pattern: str
+    usage: Usage
+    formality: int = Field(ge=1, le=5)
+    season: str
+    platform: Platform
+    price_inr: int = Field(ge=0)
+    buy_url: str
+    image_url: str
+    item_only_note: Optional[str] = None
+
+
+class MoodBoardOutfit(BaseModel):
+    outfit_no: int = Field(ge=1)
+    title: str
+    match_score: float = Field(ge=0, le=100)
+    total_inr: int = Field(ge=0)
+    within_budget: bool
+    platforms_used: List[Platform]
+    items: List[ProductCard] = Field(min_length=2, max_length=5)
+
+
+class ParsedIntent(BaseModel):
+    raw_query: str
+    gender: Gender
+    occasion: Occasion
+    venue: Venue
+    style_vibe: StyleVibe
+    formality_target: int = Field(ge=1, le=5)
+    allowed_usages: List[Usage]
+    preferred_color: Optional[str] = None
+    budget_inr: int = Field(ge=500, le=50000)
+
+
+class RecommendResponse(BaseModel):
+    intent: ParsedIntent
+    outfits: List[MoodBoardOutfit] = Field(min_length=1, max_length=5)
+    using_trained_models: bool
+    price_note: str = "Estimated sample INR prices for academic prototype; Buy links open live platform search."
+
+
+class SwapCandidate(BaseModel):
+    item: ProductCard
+    new_match_score: float = Field(ge=0, le=100)
+    pair_score: float = Field(ge=0, le=100)
+    new_total_inr: int = Field(ge=0)
+    within_budget: bool
+    reason: str
+
+
+class SwapResponse(BaseModel):
+    slot_swapped: Slot
+    locked_item_ids: List[int]
+    remaining_budget_inr: int = Field(ge=0)
+    candidates: List[SwapCandidate]

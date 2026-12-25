@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<title>VibeFit — MCA Project Synopsis (v2)</title>
+<style>
+  @page { size: A4; margin: 18mm 18mm 18mm 18mm; }
+  body {
+    font-family: "Georgia", "Times New Roman", serif;
+    color: #18181b;
+    line-height: 1.5;
+    font-size: 11pt;
+    max-width: 820px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .cover {
+    page-break-after: always;
+    text-align: center;
+    padding-top: 70px;
+  }
+  .cover h3 { letter-spacing: 2px; font-size: 13pt; margin-bottom: 42px; font-family: Arial, sans-serif; }
+  .cover h1 { font-size: 30pt; margin: 0 0 12px; color: #1f1635; }
+  .cover h2 { font-size: 15pt; font-weight: normal; color: #3f3850; margin: 0 0 10px; }
+  .cover .sub { font-size: 12pt; color: #555; margin-bottom: 58px; font-style: italic; }
+  .meta-table { margin: 0 auto; width: 78%; border-collapse: collapse; text-align: left; font-size: 11.5pt; }
+  .meta-table td { padding: 9px 10px; border-bottom: 1px solid #e5e5e5; }
+  .meta-table td:first-child { font-weight: bold; width: 42%; color: #1f1635; }
+  h2.sec {
+    font-family: Arial, sans-serif;
+    font-size: 12.5pt;
+    color: #1f1635;
+    border-bottom: 1.8px solid #1f1635;
+    padding-bottom: 3px;
+    margin-top: 22px;
+    margin-bottom: 8px;
+  }
+  h3.subsec { font-family: Arial, sans-serif; font-size: 10.5pt; color: #42275a; margin: 12px 0 4px; }
+  p { margin: 6px 0; text-align: justify; }
+  ul, ol { margin: 6px 0 8px 20px; padding: 0; }
+  li { margin-bottom: 4px; }
+  table.data {
+    width: 100%; border-collapse: collapse; margin: 10px 0 14px; font-size: 9.8pt;
+    font-family: Arial, sans-serif;
+  }
+  table.data th, table.data td { border: 1px solid #d4d0de; padding: 6px 8px; text-align: left; }
+  table.data th { background: #1f1635; color: #fff; font-weight: 700; }
+  table.data tr:nth-child(even) td { background: #f8f6fb; }
+  .arch-box {
+    border: 1px solid #d4d0de;
+    background: #faf8fc;
+    border-radius: 8px;
+    padding: 12px;
+    text-align: center;
+    font-family: Arial, sans-serif;
+    font-size: 9.5pt;
+    margin: 10px 0;
+  }
+  .arch-row { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 6px 0; flex-wrap: wrap; }
+  .node { border: 1.5px solid #42275a; background: #fff; border-radius: 8px; padding: 7px 10px; font-weight: bold; color: #1f1635; }
+  .node.dark { background: #1f1635; color: #fff; }
+  .arrow { font-weight: bold; color: #42275a; font-size: 13pt; }
+  .note {
+    background: #fff8e8; border-left: 3.5px solid #b88414; padding: 8px 12px;
+    font-size: 9.8pt; margin: 10px 0; font-family: Arial, sans-serif;
+  }
+  .charts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0; }
+  .charts img { width: 100%; border: 1px solid #ddd; border-radius: 6px; }
+  .cap { font-size: 8.8pt; color: #555; text-align: center; font-family: Arial, sans-serif; margin-top: 3px; }
+  .print-btn {
+    position: fixed; top: 14px; right: 14px;
+    background: #1f1635; color: #fff; border: 0; padding: 9px 14px; border-radius: 8px;
+    font-family: Arial, sans-serif; font-weight: bold; cursor: pointer;
+  }
+  @media print { .print-btn { display: none; } body { padding: 0; } }
+</style>
+</head>
+<body>
+<button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+
+<div class="cover">
+  <h3>PROJECT SYNOPSIS</h3>
+  <h1>VibeFit</h1>
+  <h2>AI-Powered Cross-Platform Fashion Outfit Recommendation<br/>and Interactive Mood Board System</h2>
+  <div class="sub">MCA Mini Project &bull; Updated v2 (With Trained Small AI Models &amp; Evaluation)</div>
+  <table class="meta-table">
+    <tr><td>Submitted by</td><td>Azmeer Khan</td></tr>
+    <tr><td>Course</td><td>MCA First Year</td></tr>
+    <tr><td>Roll Number</td><td>49</td></tr>
+    <tr><td>Class &amp; Division</td><td>DIV: A</td></tr>
+    <tr><td>Academic Year</td><td>2026–2027</td></tr>
+    <tr><td>Batch</td><td>2026–2028</td></tr>
+    <tr><td>Project Guide Name</td><td>____________________________________</td></tr>
+  </table>
+  <p style="margin-top:90px;text-align:center;font-size:10pt;color:#666;font-family:Arial,sans-serif;">
+    Platform: Flutter (Android &amp; Web) + FastAPI + PyTorch + scikit-learn &bull; Region: India (INR ₹) &bull; Men &amp; Women
+  </p>
+</div>
+
+<h2 class="sec">1. ABSTRACT</h2>
+<p><strong>VibeFit</strong> is an AI-powered, cross-platform fashion outfit recommendation and interactive mood board application tailored for Indian Men and Women. Users enter natural-language requests (e.g., <em>"I need a dress for a date at a beach under ₹4,000"</em>, <em>"hotel date night"</em>, or <em>"gym workout wear"</em>). VibeFit parses occasion, venue, style vibe, gender, color preference, and INR budget, selects coordinated items across <strong>Myntra, Flipkart, and Amazon</strong>, and renders three diverse Pinterest-style merged outfit mood boards with color-palette swatches, numbered pins, estimated prices, and safe live store search links.</p>
+<p>A core innovation is <strong>Fill-in-the-Blank (FITB) 1-Item Swap</strong>: if a user dislikes one item (such as only the shirt or shoes), all other items stay locked while a compact PyTorch Compatibility MLP recommends the top five best-blending replacements within the remaining budget. The backend runs a modular 3-model Small AI stack trained on Google Colab (Tesla T4 GPU): a <strong>scikit-learn TF-IDF + Logistic Regression</strong> intent parser, a fine-tuned <strong>MobileNetV3-Small</strong> vision &amp; 128-D visual embedding model (96.22% slot accuracy), and a <strong>PyTorch Compatibility MLP</strong> (94.6% 4-way FITB accuracy).</p>
+
+<h2 class="sec">2. INTRODUCTION</h2>
+<p>Selecting a coordinated outfit requires simultaneously balancing occasion, venue dress code (e.g., beach sand vs. a five-star hotel), gender, color harmony, pattern clash avoidance, and budget. Finding all matching pieces on a single shopping platform is frequently impractical. VibeFit unifies natural-language parsing, lightweight computer-vision embeddings, venue-aware fashion intelligence, and cross-platform product matching inside one interactive mobile and web mood board experience.</p>
+
+<h2 class="sec">3. PROBLEM STATEMENT</h2>
+<ol>
+  <li><strong>Fragmented discovery:</strong> Shopping apps display separate products rather than complete outfits across multiple stores.</li>
+  <li><strong>Venue &amp; occasion mismatch:</strong> Generic systems miss context (e.g., suggesting dark evening heels for a beach date or graphic T-shirts for a hotel dinner).</li>
+  <li><strong>No single-item swap:</strong> Users rarely can lock liked pieces and replace only one disliked item while maintaining style harmony and budget.</li>
+  <li><strong>Heavy AI constraints:</strong> Large multimodal models are costly for student/mobile deployment; a modular Small AI pipeline is far faster, explainable, and affordable.</li>
+</ol>
+
+<h2 class="sec">4. AIM AND OBJECTIVES</h2>
+<p><strong>Aim:</strong> To design, train, evaluate, and deploy a lightweight AI-powered cross-platform fashion outfit recommendation and mood board system for Indian Men and Women.</p>
+<ul>
+  <li>Accept natural-language outfit requests with explicit gender (<code>Women / Men</code>), INR budget slider (₹1,000–₹15,000), and optional color preference.</li>
+  <li>Extract structured intent (<code>occasion</code>, <code>venue</code>, <code>style_vibe</code>, <code>formality_target</code>, <code>preferred_color</code>, <code>budget_inr</code>) using a trained NLP parser.</li>
+  <li>Fine-tune <strong>MobileNetV3-Small</strong> on Indian fashion images to classify clothing slots/attributes and generate 128-D visual embeddings.</li>
+  <li>Apply a <strong>Venue &times; Occasion &times; Season &times; Color Matrix</strong> (<code>beach</code>, <code>hotel</code>, <code>rooftop</code>, <code>office</code>, <code>temple</code>, <code>gym</code>, <code>club</code>, <code>travel</code>) to prevent inappropriate pairings.</li>
+  <li>Score outfit compatibility via a PyTorch MLP and generate 3 diverse cross-platform mood boards (Myntra, Flipkart, Amazon) with FITB 1-Item Swap.</li>
+  <li>Measure performance using quantitative ML metrics (Accuracy, Macro-F1, ROC-AUC, Confusion Matrix, 4-way FITB accuracy).</li>
+</ul>
+
+<h2 class="sec">5. EXISTING SYSTEM vs. PROPOSED SYSTEM</h2>
+<table class="data">
+  <tr><th>Feature</th><th>Existing Platforms / Basic Apps</th><th>Proposed VibeFit AI</th></tr>
+  <tr><td>Output Format</td><td>Individual product lists</td><td>3 merged Pinterest-style outfit mood boards</td></tr>
+  <tr><td>Store Coverage</td><td>Single-platform silo</td><td>Cross-platform (Myntra + Flipkart + Amazon)</td></tr>
+  <tr><td>Occasion Handling</td><td>Basic keyword search</td><td>NLP Parser + Venue &times; Occasion Dress-Code Matrix</td></tr>
+  <tr><td>AI Matching</td><td>Popularity / static rules</td><td>MobileNetV3-Small embeddings + PyTorch Compatibility MLP</td></tr>
+  <tr><td>Outfit Editing</td><td>Manual re-search</td><td>FITB 1-Item Swap (locks remaining pieces)</td></tr>
+  <tr><td>Client Platform</td><td>Desktop web only</td><td>Flutter (Android &amp; Web) + FastAPI REST API</td></tr>
+</table>
+
+<h2 class="sec">6. SYSTEM ARCHITECTURE</h2>
+<div class="arch-box">
+  <div class="arch-row">
+    <div class="node dark">Flutter App (Android / Web)<br/><span style="font-weight:normal;font-size:8pt;">Prompt • Gender • Budget • Collage • Swap</span></div>
+    <span class="arrow">&rarr;</span>
+    <div class="node">FastAPI Backend<br/><span style="font-weight:normal;font-size:8pt;">/api/recommend &bull; /api/swap</span></div>
+    <span class="arrow">&rarr;</span>
+    <div class="node">Model 1: NLP Parser<br/><span style="font-weight:normal;font-size:8pt;">TF-IDF + LogisticRegression</span></div>
+  </div>
+  <div class="arch-row" style="margin-top:8px;">
+    <div class="node">Model 2: MobileNetV3-Small<br/><span style="font-weight:normal;font-size:8pt;">128-D Embeddings (Colab T4)</span></div>
+    <span class="arrow">&rarr;</span>
+    <div class="node dark">5,813-Item Indian Catalogue<br/><span style="font-weight:normal;font-size:8pt;">Myntra / Flipkart / Amazon Tags</span></div>
+    <span class="arrow">&rarr;</span>
+    <div class="node">Model 3: Compatibility MLP<br/><span style="font-weight:normal;font-size:8pt;">FITB Ranker + Venue Rules</span></div>
+  </div>
+</div>
+
+<h2 class="sec">7. METHODOLOGY &amp; SMALL AI MODELS</h2>
+<p><strong>Dataset &amp; Ethical Sourcing:</strong> Public Kaggle dataset <code>paramaggarwal/fashion-product-images-small</code> (Myntra India listings, 2011–2016), filtered from 36,336 items into a balanced <strong>5,813-item</strong> Men/Women/Unisex subset across 6 outfit slots (<code>top</code>, <code>bottom</code>, <code>onepiece</code>, <code>outerwear</code>, <code>footwear</code>, <code>accessory</code>). No unsanctioned live scraping is performed; items use estimated INR prices and safe direct store search links.</p>
+<ul>
+  <li><strong>Model 1 — Intent &amp; Vibe NLP Parser:</strong> Trained on 4,200 Indian prompts using <code>scikit-learn</code> TF-IDF (1–2 n-grams) + Logistic Regression + Indian budget regex (<code>under 2k</code>, <code>₹4000</code>).</li>
+  <li><strong>Model 2 — MobileNetV3-Small Vision Model:</strong> 1,109,551 params (~4.4 MB FP32), multi-task heads (<code>slot</code>, <code>usage</code>, <code>gender</code>), 128-D normalized embeddings, exported in <code>.pt</code> and <code>.onnx</code>.</li>
+  <li><strong>Model 3 — Compatibility &amp; FITB Swap MLP:</strong> 7,489 params (34 KB), 25-D pairwise features (visual cosine similarity, HSV color harmony, hue/value/saturation delta, formality gap, pattern clash, season match, vibe clash, slot-pair one-hot), trained on 24,000 balanced pairs with temperature scaling (<code>T=1.8</code>).</li>
+</ul>
+
+<h2 class="sec">8. EXPERIMENTAL RESULTS</h2>
+<table class="data">
+  <tr><th>Model</th><th>Evaluation Metric</th><th>Score</th><th>Observation</th></tr>
+  <tr><td>NLP Intent Parser</td><td>Occasion Acc / Macro-F1</td><td><strong>1.0000 / 1.0000</strong></td><td>Held-out synthetic prompt split</td></tr>
+  <tr><td>NLP Intent Parser</td><td>Gender / Style Accuracy</td><td><strong>86.67% / 77.50%</strong></td><td>Explicit UI toggle prevents gender errors</td></tr>
+  <tr><td>MobileNetV3-Small</td><td>Slot Accuracy / Macro-F1</td><td><strong>96.22% / 0.9405</strong></td><td>Bottom 98.8%, Footwear 98.4%, Accessory 97.4%</td></tr>
+  <tr><td>MobileNetV3-Small</td><td>Gender / Usage Accuracy</td><td><strong>90.14% / 78.90%</strong></td><td><code>party</code> scarcity lowers Usage Macro-F1 (0.653)</td></tr>
+  <tr><td>Compatibility MLP</td><td>Accuracy / F1 / ROC-AUC</td><td><strong>95.29% / 0.953 / 0.9942</strong></td><td>Bootstrapped positive &amp; hard-negative pairs</td></tr>
+  <tr><td>Compatibility MLP</td><td><strong>4-Way FITB Swap Accuracy</strong></td><td><strong>94.60%</strong></td><td>1 compatible item vs. 3 mismatched distractors</td></tr>
+</table>
+
+<div class="charts">
+  <div>
+    <img src="backend/vibefit_bundle/outputs/vision_training_curve.png" alt="Vision Training Curve" />
+    <div class="cap">Fig. 1: MobileNetV3-Small loss &amp; validation accuracy across 5 epochs</div>
+  </div>
+  <div>
+    <img src="backend/vibefit_bundle/outputs/vision_confusion_matrix.png" alt="Vision Confusion Matrix" />
+    <div class="cap">Fig. 2: Outfit slot confusion matrix (96.22% overall accuracy)</div>
+  </div>
+</div>
+
+<div class="note"><strong>Academic Honesty &amp; Known Limitations:</strong> High bootstrapped metrics (NLP Occasion 1.00, Compat AUC 0.994) reflect rule-derived splits; Phase 2 will add a 50-prompt human evaluation study. The <code>-small</code> dataset contains 60&times;80 px on-model photos that may show unincluded styling props (e.g., purse/jewellery); the UI displays an explicit item-only disclaimer and an HD upgrade notebook is included for 360&times;480 px images.</div>
+
+<h2 class="sec">9. SYSTEM REQUIREMENTS</h2>
+<ul>
+  <li><strong>Training:</strong> Google Colab (Tesla T4 GPU), PyTorch 2.x, <code>kagglehub</code>, <code>scikit-learn</code>, <code>onnx</code>, <code>matplotlib</code>.</li>
+  <li><strong>Backend:</strong> Python 3.9+, FastAPI, Uvicorn, PyTorch (CPU), <code>numpy&lt;2</code>, <code>pandas</code>, <code>Pillow</code>, <code>joblib</code>.</li>
+  <li><strong>Client:</strong> Flutter 3.50+ (Dart) targeting Web (Chrome) &amp; Android (Android Studio SDK / Emulator or physical device).</li>
+  <li><strong>OS / Hardware:</strong> macOS (Intel x64 / Apple Silicon), Windows, or Linux; Core i5+, 8 GB RAM, 10 GB free disk.</li>
+</ul>
+
+<h2 class="sec">10. MODULES &amp; DATABASE SCHEMA</h2>
+<ol>
+  <li><strong>User Input &amp; Preferences:</strong> Women/Men toggle, prompt box, vibe chips, INR budget slider, color chips, server URL settings.</li>
+  <li><strong>Intent &amp; Venue Engine:</strong> Model 1 NLP parser + regex budget extractor + 8-profile <code>VENUE_PROFILES</code> dress-code matrix.</li>
+  <li><strong>Vision Embeddings (Offline):</strong> Fine-tuned <code>MobileNetV3-Small</code> exporting 128-D normalized embeddings.</li>
+  <li><strong>Recommendation &amp; Guardrails:</strong> Cross-platform diversity, budget cap discipline, leather-tone harmony, mislabeled Unisex filtering.</li>
+  <li><strong>FITB 1-Item Swap:</strong> Locks untouched pieces and returns top-5 AI-matched replacements with distinct match scores.</li>
+  <li><strong>Pinterest Mood Board &amp; Favourites:</strong> Merged editorial collage, numbered pins (1–4), color palette strip, Buy links, saved boards.</li>
+  <li><strong>Target Database Schema:</strong> <code>Users</code>, <code>User_Preferences</code>, <code>Products</code>, <code>Mood_Boards</code>, <code>Mood_Board_Items</code>, <code>Wardrobe_Items</code> (Phase 2), <code>Feedback</code> (Phase 2).</li>
+</ol>
+
+<h2 class="sec">11. TIMELINE &amp; FUTURE SCOPE</h2>
+<p><strong>Current Status:</strong> Colab model training, FastAPI backend, venue-aware AI guardrails, validated 5,813-image HD serving, and Flutter Web Pinterest UI are <strong>completed</strong>. Remaining milestones: Android Studio APK build &amp; device testing and the 50-prompt / 50-outfit evaluation study. <strong>Future Scope:</strong> Official affiliate APIs (Amazon PA-API 5.0 / Flipkart Affiliate), on-device photo upload using exported <code>mobilenetv3_vibefit.onnx</code>, garment-only background removal (<code>rembg</code>), and Polyvore human-styled fine-tuning.</p>
+
+<h2 class="sec">12. REFERENCES</h2>
+<ol style="font-size:9.6pt;">
+  <li>Howard, A., Sandler, M., Chu, G., et al. (2019). <em>Searching for MobileNetV3</em>. IEEE/CVF ICCV, pp. 1314–1324.</li>
+  <li>Vasileva, M. I., Plummer, B. A., Dusad, K., et al. (2018). <em>Learning Type-Aware Embeddings for Fashion Compatibility</em>. ECCV, pp. 390–405.</li>
+  <li>Liu, Z., Luo, P., Qiu, S., Wang, X., &amp; Tang, X. (2016). <em>DeepFashion: Powering Robust Clothes Recognition and Retrieval</em>. IEEE CVPR, pp. 1096–1104.</li>
+  <li>Aggarwal, P. (2019). <em>Fashion Product Images Dataset (Myntra India)</em>. Kaggle. https://www.kaggle.com/datasets/paramaggarwal/fashion-product-images-small</li>
+  <li>Paszke, A., et al. (2019). <em>PyTorch: An Imperative Style, High-Performance Deep Learning Library</em>. NeurIPS.</li>
+  <li>Pedregosa, F., et al. (2011). <em>Scikit-learn: Machine Learning in Python</em>. JMLR, 12, 2825–2830.</li>
+  <li>Ramírez, S. <em>FastAPI Documentation</em>. https://fastapi.tiangolo.com/ &bull; Google. <em>Flutter Documentation</em>. https://docs.flutter.dev/</li>
+</ol>
+</body>
+</html>

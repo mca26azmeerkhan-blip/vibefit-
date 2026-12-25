@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>VibeFit AI — Live Mobile Preview</title>
+<style>
+  :root {
+    --bg: #ece9f2;
+    --surface: #f7f6fa;
+    --card: #ffffff;
+    --ink: #171322;
+    --muted: #676174;
+    --line: #e7e3ef;
+    --plum: #1f1635;
+    --plum2: #542c66;
+    --myntra: #ff3f6c;
+    --flipkart: #2874f0;
+    --amazon: #232f3e;
+    --ok: #138a4b;
+    --warn: #c76b00;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    background: radial-gradient(circle at top, #f7f3ff 0%, var(--bg) 55%, #e2dce9 100%);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 20px 12px;
+  }
+  .phone {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border-radius: 34px;
+    box-shadow: 0 28px 80px rgba(24, 14, 48, 0.22), 0 0 0 8px #181420;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    min-height: 760px;
+    position: relative;
+  }
+  @media (max-width: 500px) {
+    body { padding: 0; background: var(--surface); }
+    .phone { border-radius: 0; box-shadow: none; min-height: 100vh; }
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px 10px;
+  }
+  .brand { font-weight: 900; font-size: 19px; letter-spacing: -0.4px; display: flex; align-items: center; gap: 8px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #18b05f; box-shadow: 0 0 0 4px rgba(24,176,95,0.18); }
+  .pill-btn {
+    border: 1px solid var(--line);
+    background: #fff;
+    border-radius: 999px;
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .content { padding: 4px 18px 28px; overflow-y: auto; flex: 1; }
+  .hero {
+    background: linear-gradient(135deg, var(--plum) 0%, var(--plum2) 100%);
+    color: #fff;
+    padding: 20px;
+    border-radius: 22px;
+    margin-bottom: 18px;
+  }
+  .hero h1 { margin: 0 0 6px; font-size: 22px; line-height: 1.18; font-weight: 900; letter-spacing: -0.3px; }
+  .hero p { margin: 0; font-size: 12.5px; color: rgba(255,255,255,0.8); line-height: 1.45; }
+  .status-line {
+    margin-top: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(255,255,255,0.14);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  label.sec {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 13px;
+    font-weight: 800;
+    margin: 14px 0 8px;
+  }
+  .seg {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    background: #ece8f3;
+    padding: 4px;
+    border-radius: 14px;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 10px;
+    border-radius: 11px;
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+    color: var(--muted);
+    transition: all 0.16s ease;
+  }
+  .seg button.active { background: #fff; color: var(--plum); box-shadow: 0 2px 8px rgba(0,0,0,0.08); }
+  textarea {
+    width: 100%;
+    min-height: 76px;
+    resize: vertical;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 12px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--ink);
+    background: #fff;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--plum2); box-shadow: 0 0 0 3px rgba(84,44,102,0.12); }
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .chip {
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    transition: 0.14s ease;
+  }
+  .chip:hover { border-color: #bbb1cf; }
+  .chip.active { background: var(--plum); color: #fff; border-color: var(--plum); }
+  input[type="range"] { width: 100%; accent-color: var(--plum2); }
+  .budget-val { font-size: 16px; font-weight: 900; color: var(--plum2); }
+  .cta {
+    width: 100%;
+    margin-top: 18px;
+    height: 50px;
+    border: 0;
+    border-radius: 16px;
+    background: linear-gradient(135deg, var(--plum), var(--plum2));
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(31,22,53,0.22);
+    transition: transform 0.1s ease;
+  }
+  .cta:active { transform: scale(0.985); }
+  .cta:disabled { opacity: 0.65; cursor: wait; }
+
+  /* Results view */
+  .hidden { display: none !important; }
+  .intent-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .itag {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--plum);
+  }
+  .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+  .tab {
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 9px 6px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    color: var(--ink);
+  }
+  .tab.active { background: var(--plum); color: #fff; border-color: var(--plum); }
+  .board-head {
+    background: linear-gradient(135deg, var(--plum), var(--plum2));
+    color: #fff;
+    border-radius: 18px;
+    padding: 15px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .board-head h2 { margin: 0 0 3px; font-size: 17px; font-weight: 800; }
+  .board-meta { font-size: 11.5px; color: rgba(255,255,255,0.78); margin-bottom: 6px; }
+  .price-row { display: flex; align-items: center; gap: 8px; }
+  .price-big { font-size: 21px; font-weight: 900; }
+  .badge-ok { background: var(--ok); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 7px; }
+  .badge-warn { background: var(--warn); color: #fff; font-size: 10px; font-weight: 800; padding: 3px 8px; border-radius: 7px; }
+  .heart-btn {
+    border: 0;
+    width: 40px; height: 40px; border-radius: 50%;
+    background: rgba(255,255,255,0.18);
+    color: #fff; font-size: 19px; cursor: pointer; flex-shrink: 0;
+  }
+  .heart-btn.saved { color: #ff5d8f; background: rgba(255,255,255,0.92); }
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+  }
+  .card {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .img-wrap {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    background: #ffffff;
+    overflow: hidden;
+    padding: 8px;
+  }
+  .img-wrap img { width: 100%; height: 100%; object-fit: contain; display: block; image-rendering: auto; }
+  .pbadge {
+    position: absolute; top: 7px; left: 7px;
+    color: #fff; font-size: 9.5px; font-weight: 800;
+    padding: 3px 7px; border-radius: 7px; letter-spacing: 0.2px;
+  }
+  .p-Myntra { background: var(--myntra); }
+  .p-Flipkart { background: var(--flipkart); }
+  .p-Amazon { background: var(--amazon); }
+  .sbadge {
+    position: absolute; bottom: 7px; left: 7px;
+    background: rgba(15,12,24,0.74); color: #fff;
+    font-size: 9px; font-weight: 800;
+    padding: 3px 6px; border-radius: 6px;
+    text-transform: uppercase;
+  }
+  .cbody { padding: 9px; display: flex; flex-direction: column; flex: 1; }
+  .cname {
+    font-size: 11.5px; font-weight: 700; line-height: 1.25;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    min-height: 29px;
+  }
+  .csub { font-size: 11.5px; font-weight: 700; color: var(--muted); margin: 4px 0 8px; }
+  .cactions { display: flex; gap: 6px; margin-top: auto; }
+  .swap-btn {
+    flex: 1; border: 1px solid #d5cce4; background: #faf8ff;
+    color: var(--plum); border-radius: 9px; padding: 6px 4px;
+    font-size: 11px; font-weight: 800; cursor: pointer;
+  }
+  .swap-btn:hover { background: #efe8fc; }
+  .buy-btn {
+    border: 0; border-radius: 9px; padding: 6px 9px;
+    font-size: 11px; font-weight: 800; text-decoration: none;
+    color: #fff; display: inline-flex; align-items: center;
+  }
+  .note { margin-top: 12px; font-size: 10.5px; color: var(--muted); line-height: 1.4; }
+
+  /* Swap bottom sheet */
+  .backdrop {
+    position: fixed; inset: 0; background: rgba(15,10,25,0.52);
+    display: flex; align-items: flex-end; justify-content: center;
+    z-index: 50; padding: 0;
+  }
+  .sheet {
+    width: 100%; max-width: 440px; background: #fff;
+    border-radius: 24px 24px 0 0; padding: 14px 18px 24px;
+    max-height: 82vh; overflow-y: auto;
+  }
+  .handle { width: 42px; height: 4px; border-radius: 4px; background: #d6d2de; margin: 0 auto 12px; }
+  .sheet h3 { margin: 0 0 4px; font-size: 18px; font-weight: 900; }
+  .sheet p { margin: 0 0 14px; font-size: 12px; color: var(--muted); }
+  .hscroll { display: flex; gap: 11px; overflow-x: auto; padding-bottom: 6px; }
+  .scard {
+    flex: 0 0 165px; border: 1px solid var(--line); border-radius: 15px;
+    overflow: hidden; background: #fff; cursor: pointer; transition: 0.14s ease;
+  }
+  .scard:hover { border-color: var(--plum2); transform: translateY(-2px); }
+  .scard .img-wrap { aspect-ratio: 4 / 4.6; }
+  .score-pill {
+    position: absolute; top: 7px; right: 7px;
+    background: rgba(15,12,24,0.8); color: #fff;
+    font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 7px;
+  }
+  .reason { font-size: 10px; color: var(--plum2); font-weight: 700; margin: 3px 0 6px; }
+  .toast {
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+    background: #1a1426; color: #fff; padding: 10px 16px;
+    border-radius: 999px; font-size: 12.5px; font-weight: 700;
+    z-index: 90; box-shadow: 0 10px 30px rgba(0,0,0,0.28);
+  }
+  .fav-list { display: flex; flex-direction: column; gap: 10px; }
+  .fav-item {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    padding: 12px; display: flex; justify-content: space-between; align-items: center;
+  }
+</style>
+</head>
+<body>
+<div class="phone">
+  <div class="topbar">
+    <div class="brand"><span class="dot"></span> VibeFit AI</div>
+    <div style="display:flex;gap:6px;">
+      <button id="backBtn" class="pill-btn hidden" onclick="showHome()">← Edit</button>
+      <button id="favBtn" class="pill-btn" onclick="openFavs()">♥ <span id="favCount">0</span></button>
+    </div>
+  </div>
+
+  <!-- HOME VIEW -->
+  <div id="homeView" class="content">
+    <div class="hero">
+      <h1>Style a Complete Look Across Stores</h1>
+      <p>Mix the best-matched pieces from Myntra, Flipkart &amp; Amazon — swap any single item live with AI.</p>
+      <div class="status-line" id="healthBadge">Checking AI models…</div>
+    </div>
+
+    <label class="sec"><span>Shopping For</span></label>
+    <div class="seg">
+      <button id="gWomen" class="active" onclick="setGender('Women')">♀ Women</button>
+      <button id="gMen" onclick="setGender('Men')">♂ Men</button>
+    </div>
+
+    <label class="sec"><span>Describe Your Occasion &amp; Vibe</span></label>
+    <textarea id="queryInput" placeholder="e.g. I need a dress for a date night at a hotel">I need a dress for a date night at a hotel</textarea>
+    <div class="chips" id="vibeChips"></div>
+
+    <label class="sec">
+      <span>Max Outfit Budget</span>
+      <span class="budget-val" id="budgetLabel">₹4,000</span>
+    </label>
+    <input type="range" id="budgetSlider" min="1000" max="15000" step="500" value="4000" oninput="updateBudget(this.value)" />
+
+    <label class="sec"><span>Preferred Color <span style="font-weight:500;color:var(--muted)">(Optional)</span></span></label>
+    <div class="chips" id="colorChips"></div>
+
+    <button id="genBtn" class="cta" onclick="generateBoards()">✨ Generate 3 Mood Boards</button>
+    <p class="note" style="text-align:center;">Powered by your trained MobileNetV3-Small embeddings + NLP parser + FITB Compatibility MLP.</p>
+  </div>
+
+  <!-- RESULTS VIEW -->
+  <div id="resultsView" class="content hidden">
+    <div class="intent-bar" id="intentBar"></div>
+    <div class="tabs" id="boardTabs"></div>
+    <div id="boardContainer"></div>
+  </div>
+</div>
+
+<!-- SWAP MODAL -->
+<div id="swapBackdrop" class="backdrop hidden" onclick="if(event.target===this) closeSwap()">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3 id="swapTitle">Swap Item</h3>
+      <button class="pill-btn" onclick="closeSwap()">Close</button>
+    </div>
+    <p>All other pieces stay locked — tap any AI-matched replacement to blend it live.</p>
+    <div id="swapContent" class="hscroll"></div>
+  </div>
+</div>
+
+<!-- FAVOURITES MODAL -->
+<div id="favBackdrop" class="backdrop hidden" onclick="if(event.target===this) closeFavs()">
+  <div class="sheet">
+    <div class="handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <h3>Saved Mood Boards</h3>
+      <button class="pill-btn" onclick="closeFavs()">Close</button>
+    </div>
+    <div id="favList" class="fav-list"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script>
+const VIBES = [
+  ["Beach Day", "I want a relaxed beach-day outfit with shorts, sandals, and sun accessories"],
+  ["Hotel Date Night", "I need a classy outfit for a date night at a hotel"],
+  ["Gym / Sports", "I need dress for sport gym workout"],
+  ["Office Interview", "Smart formal look for an office interview"],
+  ["College Casual", "Trendy everyday outfit for college campus"],
+  ["Wedding / Ethnic", "Traditional Indian festive look for a wedding"],
+  ["Party Night", "Bold stylish outfit for a rooftop party night"],
+];
+const COLORS = ["Black","White","Navy Blue","Beige","Maroon","Olive","Brown","Pink"];
+
+let state = {
+  gender: "Women",
+  budget: 4000,
+  color: null,
+  lastResp: null,
+  activeIdx: 0,
+  favs: JSON.parse(localStorage.getItem("vibefit_favs") || "[]"),
+};
+
+function init() {
+  const vc = document.getElementById("vibeChips");
+  VIBES.forEach(([label, prompt]) => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = label;
+    b.onclick = () => { document.getElementById("queryInput").value = prompt; };
+    vc.appendChild(b);
+  });
+  const cc = document.getElementById("colorChips");
+  COLORS.forEach(col => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = col;
+    b.onclick = () => {
+      state.color = (state.color === col) ? null : col;
+      [...cc.children].forEach(ch => ch.classList.toggle("active", ch.textContent === state.color));
+    };
+    cc.appendChild(b);
+  });
+  updateFavCount();
+  fetch("/health").then(r => r.json()).then(h => {
+    const el = document.getElementById("healthBadge");
+    const imgs = h.images_available_locally || 0;
+    el.textContent = `${h.using_trained_models ? "Trained AI Live" : "Demo Mode"} • ${h.catalogue_items.toLocaleString()} items${imgs ? ` • ${imgs.toLocaleString()} photos` : " • swatch cards"}`;
+  }).catch(() => {
+    document.getElementById("healthBadge").textContent = "Backend unreachable";
+  });
+}
+
+function setGender(g) {
+  state.gender = g;
+  document.getElementById("gWomen").classList.toggle("active", g === "Women");
+  document.getElementById("gMen").classList.toggle("active", g === "Men");
+}
+function updateBudget(v) {
+  state.budget = Number(v);
+  document.getElementById("budgetLabel").textContent = "₹" + Number(v).toLocaleString("en-IN");
+}
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(window._tt);
+  window._tt = setTimeout(() => t.classList.add("hidden"), 2600);
+}
+function showHome() {
+  document.getElementById("homeView").classList.remove("hidden");
+  document.getElementById("resultsView").classList.add("hidden");
+  document.getElementById("backBtn").classList.add("hidden");
+}
+
+async function generateBoards() {
+  const q = document.getElementById("queryInput").value.trim();
+  if (!q) return showToast("Please type what outfit you need!");
+  const btn = document.getElementById("genBtn");
+  btn.disabled = true; btn.textContent = "Styling Outfits…";
+  try {
+    const res = await fetch("/api/recommend", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        query: q,
+        gender: state.gender,
+        budget_inr: state.budget,
+        preferred_color: state.color,
+        n_outfits: 3,
+      }),
+    });
+    if (!res.ok) throw new Error(await res.text());
+    state.lastResp = await res.json();
+    state.activeIdx = 0;
+    renderResults();
+    document.getElementById("homeView").classList.add("hidden");
+    document.getElementById("resultsView").classList.remove("hidden");
+    document.getElementById("backBtn").classList.remove("hidden");
+  } catch (e) {
+    showToast("Error: " + e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "✨ Generate 3 Mood Boards";
+  }
+}
+
+function renderResults() {
+  const { intent, outfits, price_note } = state.lastResp;
+  const ib = document.getElementById("intentBar");
+  ib.innerHTML = [
+    intent.gender,
+    intent.occasion.replace(/_/g, " "),
+    intent.venue !== "general" ? intent.venue : null,
+    `≤ ₹${intent.budget_inr.toLocaleString("en-IN")}`,
+    intent.preferred_color,
+  ].filter(Boolean).map(x => `<span class="itag">${x}</span>`).join("");
+
+  const tabs = document.getElementById("boardTabs");
+  tabs.innerHTML = outfits.map((o, i) =>
+    `<button class="tab ${i===state.activeIdx?'active':''}" onclick="state.activeIdx=${i};renderResults()">Board #${i+1}</button>`
+  ).join("");
+
+  const outfit = outfits[state.activeIdx];
+  const savedKey = outfit.items.map(x => x.id).sort().join("-");
+  const isSaved = state.favs.some(f => f.key === savedKey);
+  const items = outfit.items;
+  const paletteDots = items.map(it =>
+    `<span style="width:15px;height:15px;border-radius:50%;display:inline-block;background:${it.color_hex || '#666'};border:1px solid rgba(0,0,0,0.12);margin-right:4px;"></span>`
+  ).join("");
+  const tileHtml = (it, pinNo, style="") => `
+    <div onclick="openSwap('${it.slot}', ${it.id})" style="cursor:pointer;position:relative;background:#fff;border-radius:16px;border:1px solid #ece6dc;overflow:hidden;padding:8px;${style}">
+      <img src="${it.image_url}" alt="${escapeHtml(it.name)}" style="width:100%;height:100%;object-fit:contain;display:block;" />
+      <span style="position:absolute;top:6px;left:6px;width:21px;height:21px;border-radius:50%;background:#1f1635;color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;">${pinNo}</span>
+      <span class="pbadge p-${it.platform}" style="top:auto;left:auto;bottom:6px;right:6px;font-size:8.5px;padding:2px 6px;">${it.platform}</span>
+    </div>`;
+
+  const collageInner = items.length === 5
+    ? `<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:8px;height:320px;">
+         <div style="display:grid;grid-template-rows:1fr 1fr;gap:8px;height:100%;">
+           ${tileHtml(items[0], 1)}
+           ${tileHtml(items[1], 2)}
+         </div>
+         <div style="display:grid;grid-template-rows:1.15fr 0.85fr;gap:8px;height:100%;">
+           ${tileHtml(items[2], 3)}
+           <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;min-height:0;">
+             ${tileHtml(items[3], 4)}
+             ${tileHtml(items[4], 5)}
+           </div>
+         </div>
+       </div>`
+    : items.length <= 3
+    ? `<div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;height:265px;">
+         ${tileHtml(items[0], 1, "height:100%;")}
+         <div style="display:grid;grid-template-rows:1fr 1fr;gap:8px;height:100%;">
+           ${items[1] ? tileHtml(items[1], 2) : ""}
+           ${items[2] ? tileHtml(items[2], 3) : ""}
+         </div>
+       </div>`
+    : `<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:8px;height:295px;">
+         <div style="display:grid;grid-template-rows:1fr 1fr;gap:8px;height:100%;">
+           ${tileHtml(items[0], 1)}
+           ${tileHtml(items[1], 2)}
+         </div>
+         <div style="display:grid;grid-template-rows:1.1fr 0.9fr;gap:8px;height:100%;">
+           ${tileHtml(items[2], 3)}
+           ${tileHtml(items[3], 4)}
+         </div>
+       </div>`;
+
+  const propNotice = items.some(it => it.item_only_note)
+    ? `<div style="margin:10px 0 12px;padding:8px 11px;border-radius:11px;background:#fff8e8;border:1px solid #ecd8a8;font-size:10.5px;color:#6b4b00;line-height:1.3;">
+         ℹ Styled photos may show extra props (purse/jewellery). Only the numbered product listed below is included.
+       </div>` : "";
+
+  document.getElementById("boardContainer").innerHTML = `
+    <div style="background:#faf7f2;border:1px solid #eae2d6;border-radius:24px;padding:13px;box-shadow:0 12px 30px rgba(0,0,0,0.06);">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <div>
+          <div style="font-size:10px;letter-spacing:1.3px;font-weight:800;color:#6b5b7b;text-transform:uppercase;">${outfit.title}</div>
+          <div style="font-size:17px;font-weight:900;color:#1f1635;text-transform:uppercase;">${intent.venue === 'beach' ? 'Beach Day' : intent.occasion.replace(/_/g, " ")} EDIT</div>
+        </div>
+        <button class="heart-btn ${isSaved?'saved':''}" style="background:#fff;color:${isSaved?'#ff3f6c':'#1f1635'};" onclick="toggleFav()">${isSaved?'♥':'♡'}</button>
+      </div>
+      ${collageInner}
+      <div style="margin-top:10px;background:#fff;border-radius:13px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-size:8.5px;letter-spacing:1px;font-weight:800;color:#888;margin-bottom:3px;">PALETTE</div>
+          <div>${paletteDots}</div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:18px;font-weight:900;color:#1f1635;">₹${outfit.total_inr.toLocaleString("en-IN")}</div>
+          <div style="font-size:10px;font-weight:700;color:${outfit.within_budget?'var(--ok)':'var(--warn)'};">Style score ${outfit.match_score.toFixed(0)}/100 • ${outfit.within_budget ? 'In Budget' : 'Slightly Over'}</div>
+        </div>
+      </div>
+    </div>
+    ${propNotice}
+    <div style="font-size:14px;font-weight:800;color:#1f1635;margin:14px 0 8px;">Shop &amp; Swap This Look</div>
+    <div style="display:flex;flex-direction:column;gap:9px;">
+      ${items.map((item, idx) => `
+        <div style="background:#fff;border:1px solid #e7e1d8;border-radius:14px;padding:9px;display:flex;align-items:center;gap:10px;">
+          <div style="position:relative;width:54px;height:68px;background:#faf8f5;border:1px solid #ece6dc;border-radius:10px;padding:3px;flex-shrink:0;">
+            <img src="${item.image_url}" alt="${escapeHtml(item.name)}" style="width:100%;height:100%;object-fit:contain;" />
+            <span style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#1f1635;color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">${idx+1}</span>
+          </div>
+          <div style="flex:1;min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
+              <span class="pbadge p-${item.platform}" style="position:static;font-size:9px;padding:2px 6px;">${item.platform}</span>
+              <span style="font-size:10px;color:#666;font-weight:600;">${item.article_type}</span>
+            </div>
+            <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</div>
+            <div style="font-size:11.5px;font-weight:800;color:#1f1635;">₹${item.price_inr.toLocaleString("en-IN")} • ${item.base_color}</div>
+            ${item.item_only_note ? `<div style="font-size:9.5px;color:#9b5b00;font-weight:600;">${item.item_only_note}</div>` : ""}
+          </div>
+          <div style="display:flex;flex-direction:column;gap:5px;">
+            <button class="swap-btn" style="padding:5px 9px;" onclick="openSwap('${item.slot}', ${item.id})">⇄ Swap</button>
+            <a class="buy-btn p-${item.platform}" style="padding:5px 9px;justify-content:center;" href="${item.buy_url}" target="_blank" rel="noopener">Buy ↗</a>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+    <p class="note">${price_note}</p>
+  `;
+}
+
+async function openSwap(slot, currentId) {
+  const { intent, outfits } = state.lastResp;
+  const outfit = outfits[state.activeIdx];
+  document.getElementById("swapTitle").textContent = `Swap ${slot.toUpperCase()}`;
+  document.getElementById("swapContent").innerHTML = `<p style="padding:18px 0;">Finding best-blending ${slot}s…</p>`;
+  document.getElementById("swapBackdrop").classList.remove("hidden");
+
+  try {
+    const res = await fetch("/api/swap", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({
+        gender: intent.gender,
+        occasion: intent.occasion,
+        venue: intent.venue,
+        formality_target: intent.formality_target,
+        budget_inr: intent.budget_inr,
+        allowed_usages: intent.allowed_usages,
+        outfit_item_ids: outfit.items.map(x => x.id),
+        slot_to_swap: slot,
+        item_id_to_swap: currentId,
+        exclude_ids: [currentId],
+        top_k: 5,
+      }),
+    });
+    const data = await res.json();
+    if (!data.candidates.length) {
+      document.getElementById("swapContent").innerHTML = `<p>No alternatives found in this budget.</p>`;
+      return;
+    }
+    window._lastSwaps = data.candidates;
+    document.getElementById("swapContent").innerHTML = data.candidates.map((c, idx) => `
+      <div class="scard" onclick="applySwap(${currentId}, ${idx})">
+        <div class="img-wrap">
+          <img src="${c.item.image_url}" alt="${escapeHtml(c.item.name)}" />
+          <span class="pbadge p-${c.item.platform}">${c.item.platform}</span>
+          <span class="score-pill">Style ${c.new_match_score.toFixed(0)}/100</span>
+        </div>
+        <div class="cbody">
+          <div class="cname">${escapeHtml(c.item.name)}</div>
+          <div class="reason">${escapeHtml(c.reason)}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong style="font-size:12.5px;">₹${c.item.price_inr}</strong>
+            <span style="font-size:10px;font-weight:700;color:${c.within_budget?'var(--ok)':'var(--warn)'}">Set ₹${c.new_total_inr}</span>
+          </div>
+        </div>
+      </div>
+    `).join("");
+  } catch (e) {
+    document.getElementById("swapContent").innerHTML = `<p>Swap error: ${escapeHtml(e.message)}</p>`;
+  }
+}
+
+function applySwap(oldId, candIdx) {
+  const chosen = window._lastSwaps[candIdx];
+  const outfit = state.lastResp.outfits[state.activeIdx];
+  const i = outfit.items.findIndex(x => x.id === oldId);
+  if (i !== -1) {
+    outfit.items[i] = chosen.item;
+    outfit.match_score = chosen.new_match_score;
+    outfit.total_inr = chosen.new_total_inr;
+    outfit.within_budget = chosen.within_budget;
+    outfit.platforms_used = [...new Set(outfit.items.map(x => x.platform))].sort();
+  }
+  closeSwap();
+  renderResults();
+  showToast(`Swapped to ${chosen.item.platform} • Style score ${chosen.new_match_score.toFixed(0)}/100`);
+}
+function closeSwap() { document.getElementById("swapBackdrop").classList.add("hidden"); }
+
+function toggleFav() {
+  const outfit = state.lastResp.outfits[state.activeIdx];
+  const key = outfit.items.map(x => x.id).sort().join("-");
+  const idx = state.favs.findIndex(f => f.key === key);
+  if (idx >= 0) {
+    state.favs.splice(idx, 1);
+    showToast("Removed from favourites");
+  } else {
+    state.favs.unshift({
+      key,
+      title: `${state.lastResp.intent.occasion.replace(/_/g, " ")} • ${outfit.title}`,
+      total: outfit.total_inr,
+      score: outfit.match_score,
+      platforms: outfit.platforms_used.join(" + "),
+    });
+    showToast("Saved to favourites ♥");
+  }
+  localStorage.setItem("vibefit_favs", JSON.stringify(state.favs));
+  updateFavCount();
+  renderResults();
+}
+function updateFavCount() { document.getElementById("favCount").textContent = state.favs.length; }
+function openFavs() {
+  const list = document.getElementById("favList");
+  list.innerHTML = state.favs.length ? state.favs.map((f, i) => `
+    <div class="fav-item">
+      <div>
+        <div style="font-weight:800;font-size:13px;text-transform:capitalize;">${escapeHtml(f.title)}</div>
+        <div style="font-size:11.5px;color:var(--muted);">₹${f.total.toLocaleString("en-IN")} • Style score ${f.score.toFixed(0)}/100 • ${f.platforms}</div>
+      </div>
+      <button class="pill-btn" onclick="state.favs.splice(${i},1);localStorage.setItem('vibefit_favs',JSON.stringify(state.favs));updateFavCount();openFavs();">Delete</button>
+    </div>
+  `).join("") : `<p style="color:var(--muted);text-align:center;padding:24px 0;">No saved mood boards yet.</p>`;
+  document.getElementById("favBackdrop").classList.remove("hidden");
+}
+function closeFavs() { document.getElementById("favBackdrop").classList.add("hidden"); }
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+init();
+</script>
+</body>
+</html>

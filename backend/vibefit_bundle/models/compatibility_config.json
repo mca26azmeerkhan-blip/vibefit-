@@ -1,0 +1,65 @@
+{
+  "in_dim": 25,
+  "allowed_pairs": [
+    [
+      "top",
+      "bottom"
+    ],
+    [
+      "top",
+      "outerwear"
+    ],
+    [
+      "top",
+      "footwear"
+    ],
+    [
+      "top",
+      "accessory"
+    ],
+    [
+      "bottom",
+      "outerwear"
+    ],
+    [
+      "bottom",
+      "footwear"
+    ],
+    [
+      "bottom",
+      "accessory"
+    ],
+    [
+      "onepiece",
+      "outerwear"
+    ],
+    [
+      "onepiece",
+      "footwear"
+    ],
+    [
+      "onepiece",
+      "accessory"
+    ],
+    [
+      "outerwear",
+      "footwear"
+    ],
+    [
+      "outerwear",
+      "accessory"
+    ],
+    [
+      "footwear",
+      "accessory"
+    ]
+  ],
+  "metrics": {
+    "accuracy": 0.9529,
+    "f1": 0.953,
+    "roc_auc": 0.9942,
+    "fitb_4way_accuracy": 0.946,
+    "feature_dim": 25,
+    "params": 7489
+  }
+}
