@@ -61,7 +61,7 @@ Occasion phrase families in the notebook include:
 - The Compatibility MLP has two hidden layers (96 and 48 units) and is trained with binary cross-entropy for 12 epochs. FITB checks choose one heuristic-positive option against three heuristic-negative options.
 - The 80/20 pair split is random. Products can appear in many generated pairs, so related pairs can exist in both splits. The reported accuracy, F1, ROC-AUC, and FITB result measure imitation of the pair-generation heuristic; they are not proof of real-world outfit acceptance.
 - The live backend softens the model logits and adds explicit stylist rules. Its displayed `Style score /100` is a ranking score, not a calibrated probability.
-- Beach boards have two accessory items. The training one-hot slot-pair list has no accessory/accessory category, so the live beach palette rules handle that pair directly.
+- Beach boards have two accessory items. Because the trained Compatibility MLP has no `accessory/accessory` slot-pair one-hot category, `score_pair_batch()` explicitly bypasses the out-of-distribution MLP logit for `accessory + accessory` pairs and scores them with calibrated color harmony, visual embedding similarity, season compatibility, and a duplicate-articleType penalty.
 
 ### Catalogue facts that affect recommendations
 
@@ -108,6 +108,10 @@ Aliases are keyword rules, not learned venue classes. The specific `fine dining`
 | Gym | sports | Sports usage, summer/spring/all-season preference, sports shoes or sports sandals. Excludes formal/everyday garments and accessories such as shirts, blazers, jeans, trousers, skirts, dresses, ethnic wear, handbags, clutches, jewelry, belts, ties, and wallets. |
 | Club | party, smart casual | Black/red/jewel tones; solid/textured; heels/formal/casual shoes. Excludes trackwear, flip-flops, sports footwear, backpacks, caps, ethnic outfits, and T-shirts. |
 | Travel | casual, sports, smart casual | Neutral/blue/olive palette; solid/striped; sports shoes/casual shoes/flats. Excludes heels, formal shoes, sarees, lehenga, clutches, suits, and blazers. |
+| Restaurant | smart casual, party, formal | Refined dark neutrals & jewel tones; solid/textured/striped; heels/formal shoes/flats/casual shoes. Excludes T-shirts, sweatshirts, trackwear, shorts, leggings, flip-flops, sports footwear, backpacks, caps, and ethnic wear; removes printed/checked tops when enough alternatives exist. |
+| Cafe | casual, smart casual | Soft daytime tones (beige, white, cream, olive, blue, pink, peach); solid/striped/floral/checked; casual shoes/flats/sandals. Excludes trackwear, flip-flops, sports footwear, suits, blazers, sarees, lehenga, formal shoes, and ties. |
+| Campus | casual, smart casual | Everyday student palette; casual shoes/sports shoes/flats/sandals; backpacks & watches welcome. Excludes suits, blazers, sarees, lehenga, heels, formal shoes, clutches, ties, Nehru jackets, and tracksuits. |
+| Wedding hall | ethnic, party | Festive celebratory palette (maroon, red, gold, cream, pink, mustard, green, teal, navy); solid/textured/floral; heels/flats/formal shoes/sandals. Excludes trackwear, shorts, T-shirts, sweatshirts, jeans, sports footwear, flip-flops, backpacks, caps, and leggings. |
 
 ### Occasion matrix: current filters and the next styling layer
 
@@ -161,10 +165,10 @@ Keep hard constraints separate from preferences. A hard rule should reject an un
 
 ## 5. Gaps to address next
 
-1. Add dedicated profiles for **restaurant, cafe, campus, and wedding hall**. They currently map to venues but use generic occasion filtering rather than venue-specific palettes, footwear, and item rules.
-2. Make venue parsing explicit and test combinations such as “fine-dining date at a hotel,” “brunch at a cafe,” “party on a beach,” and “beach wedding.” Current first-match keyword behavior can hide a more specific cue; `brunch` is now ordered before generic `cafe`/`coffee` hints.
-3. Build a reviewed catalogue-quality layer for age, fabric, occasion, item type, and real product/store mapping. Current prices and store assignments are estimates.
-4. Collect real feedback: per-item keep/remove, full-look rating, swap acceptance, and user reason. Keep user data only with clear consent. Train and calibrate a re-ranker on this feedback, with held-out users/prompts.
-5. Add a prompt regression matrix for every occasion × venue × gender × budget band. Check hard-rule violations, missing slots, duplicates, total price, color diversity, and accepted swaps.
+1. Expand real-world coverage for multi-item constraints (`no heels`, `long sleeves`, `no leather`) and weather/material metadata (linen/cotton/breathable fabrics).
+2. Build a reviewed catalogue-quality layer for age, fabric, occasion, item type, and real product/store mapping. Current prices and store assignments are estimates.
+3. Collect real feedback: per-item keep/remove, full-look rating, swap acceptance, and user reason. Keep user data only with clear consent. Train and calibrate a re-ranker on this feedback, with held-out users/prompts.
+4. Add a prompt regression matrix for every occasion × venue × gender × budget band. Check hard-rule violations, missing slots, duplicates, total price, color diversity, and accepted swaps.
+5. Note: Dedicated venue profiles now cover all 12 venues (`beach`, `hotel`, `rooftop`, `office`, `temple`, `gym`, `club`, `travel`, `restaurant`, `cafe`, `campus`, `wedding_hall`), and `parse_intent()` uses multi-cue word-boundary matching to handle compound prompts such as `"beach wedding"`, `"party on a beach"`, `"brunch at a cafe"`, and `"fine-dining date at a hotel"`.
 
 The core recommendation is to keep explicit venue/occasion guardrails for safety and completeness, while using the learned model to rank choices inside those constraints. Re-train the compatibility model only after collecting human pairwise preferences; the current compatibility training labels are the rules themselves.

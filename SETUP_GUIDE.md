@@ -13,9 +13,20 @@ The repository already has the root `.venv`; use it instead of creating a second
 
 For the complete prompt templates, model-training explanation, current occasion/venue rules, and proposed rule backlog, see [MODEL_AND_OCCASION_RULES.md](MODEL_AND_OCCASION_RULES.md).
 
-## 2. Product photos
+## 2. Product photos (GitHub assets + optional Supabase CDN)
 
-The HD upgrade is complete. `backend/images/` now contains all 5,813 catalogue images, verified as valid 360 × 480 JPEGs. The source archive is `vibefit_hd_images.zip`.
+All **5,813 HD catalogue images** (`360 × 480` JPEGs) are tracked in `backend/images/` and included when you clone the repository. The archive `vibefit_hd_images.zip` is not committed; it exceeds GitHub's 100 MB per-file limit.
+
+- **Optional Supabase CDN:** Create `.env` in the project root (already gitignored) with:
+  ```env
+  SUPABASE_URL=https://iolqdgnscipzqnglmeed.supabase.co
+  SUPABASE_BUCKET=vibefit-images
+  SUPABASE_SERVICE_ROLE_KEY=PASTE_YOUR_SECRET_KEY_HERE
+  SUPABASE_IMAGE_BASE_URL=https://iolqdgnscipzqnglmeed.supabase.co/storage/v1/object/public/vibefit-images
+  ```
+- Make the `vibefit-images` bucket public so browsers can load the CDN URLs.
+- **Upload / resume images to Supabase:** `python3 backend/upload_to_supabase.py`. The uploader reads the key from `.env` and records progress in an ignored checkpoint file.
+- **Local image serving:** If `SUPABASE_IMAGE_BASE_URL` is omitted from `.env`, FastAPI serves images from `backend/images/` via `/api/image/{id}`.
 
 To regenerate the images later, run all cells in [VibeFit_Upgrade_HD_Images.ipynb](VibeFit_Upgrade_HD_Images.ipynb) in Google Colab and upload `backend/vibefit_bundle/data/catalogue_processed.csv` when asked. The notebook checks the catalogue IDs, uses the full Kaggle dataset when the CDN index is unavailable, and only downloads an archive after all images pass validation.
 

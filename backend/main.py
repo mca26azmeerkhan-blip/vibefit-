@@ -1,4 +1,5 @@
 import io
+import os
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -10,6 +11,14 @@ from engine import COLOR_RGB, VibeFitEngine
 from schemas import RecommendRequest, RecommendResponse, SwapRequest, SwapResponse
 
 ROOT = Path(__file__).resolve().parent
+ENV_FILE = ROOT.parent / ".env"
+if ENV_FILE.exists():
+    for _line in ENV_FILE.read_text(encoding="utf-8").splitlines():
+        _s = _line.strip()
+        if _s and not _s.startswith("#") and "=" in _s:
+            _k, _v = _s.split("=", 1)
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
+
 BUNDLE_DIR = ROOT / "vibefit_bundle"
 IMAGES_DIR = ROOT / "images"
 STATIC_DIR = ROOT / "static"

@@ -1,6 +1,7 @@
 import colorsys
 import json
 import math
+import os
 import re
 import urllib.parse
 from pathlib import Path
@@ -182,6 +183,50 @@ VENUE_PROFILES = {
         "avoid_types": {"Heels", "Formal Shoes", "Sarees", "Lehenga Choli", "Clutches", "Suits", "Blazers"},
         "prefer_footwear": {"Sports Shoes", "Casual Shoes", "Flats"},
         "prefer_seasons": {"All", "Summer", "Spring", "Fall"},
+        "avoid_seasons": set(),
+    },
+    "restaurant": {
+        "formality": 4,
+        "allowed_usages": ["smart_casual", "party", "formal"],
+        "preferred_colors": {"Black", "Navy Blue", "Maroon", "Burgundy", "Beige", "Cream", "White", "Olive", "Teal", "Brown", "Charcoal"},
+        "avoid_colors": {"Lime Green", "Magenta", "Multi"},
+        "prefer_patterns": {"solid", "textured", "striped"},
+        "avoid_types": {"Tshirts", "Sweatshirts", "Track Pants", "Tracksuits", "Shorts", "Leggings", "Flip Flops", "Sports Shoes", "Sports Sandals", "Backpacks", "Caps", "Sarees", "Lehenga Choli", "Kurta Sets"},
+        "prefer_footwear": {"Heels", "Formal Shoes", "Flats", "Casual Shoes"},
+        "prefer_seasons": {"All", "Fall", "Winter", "Spring", "Summer"},
+        "avoid_seasons": set(),
+    },
+    "cafe": {
+        "formality": 2,
+        "allowed_usages": ["casual", "smart_casual"],
+        "preferred_colors": {"Beige", "White", "Cream", "Off White", "Olive", "Blue", "Navy Blue", "Brown", "Tan", "Pink", "Peach", "Lavender", "Khaki"},
+        "avoid_colors": {"Lime Green", "Magenta"},
+        "prefer_patterns": {"solid", "striped", "floral", "checked"},
+        "avoid_types": {"Track Pants", "Tracksuits", "Flip Flops", "Sports Shoes", "Sports Sandals", "Suits", "Blazers", "Sarees", "Lehenga Choli", "Formal Shoes", "Ties"},
+        "prefer_footwear": {"Casual Shoes", "Flats", "Sandals"},
+        "prefer_seasons": {"All", "Summer", "Spring", "Fall"},
+        "avoid_seasons": set(),
+    },
+    "campus": {
+        "formality": 2,
+        "allowed_usages": ["casual", "smart_casual"],
+        "preferred_colors": {"Blue", "Navy Blue", "Black", "White", "Grey", "Olive", "Beige", "Maroon", "Green", "Pink", "Yellow", "Khaki"},
+        "avoid_colors": set(),
+        "prefer_patterns": {"solid", "striped", "checked", "printed"},
+        "avoid_types": {"Suits", "Blazers", "Sarees", "Lehenga Choli", "Heels", "Formal Shoes", "Clutches", "Ties", "Nehru Jackets", "Tracksuits"},
+        "prefer_footwear": {"Casual Shoes", "Sports Shoes", "Flats", "Sandals"},
+        "prefer_seasons": {"All", "Summer", "Spring", "Fall"},
+        "avoid_seasons": set(),
+    },
+    "wedding_hall": {
+        "formality": 5,
+        "allowed_usages": ["ethnic", "party"],
+        "preferred_colors": {"Maroon", "Red", "Gold", "Cream", "Off White", "Pink", "Peach", "Mustard", "Green", "Teal", "Navy Blue", "Purple", "Magenta", "Rose", "Orange"},
+        "avoid_colors": {"Grey", "Charcoal", "Lime Green"},
+        "prefer_patterns": {"textured", "solid", "floral"},
+        "avoid_types": {"Track Pants", "Tracksuits", "Shorts", "Tshirts", "Sweatshirts", "Jeans", "Sports Shoes", "Sports Sandals", "Flip Flops", "Backpacks", "Caps", "Leggings"},
+        "prefer_footwear": {"Heels", "Flats", "Formal Shoes", "Sandals"},
+        "prefer_seasons": {"All", "Fall", "Winter", "Spring", "Summer"},
         "avoid_seasons": set(),
     },
 }
@@ -484,6 +529,25 @@ class VibeFitEngine:
                 base[k] -= 0.14 * max(0, f_gap - 1)
                 if self.usage_arr[anchor_idx] == self.usage_arr[c]:
                     base[k] += 0.06
+        # Handle accessory+accessory pairs explicitly (out-of-distribution for trained MLP
+        # because ALLOWED_PAIRS has no ("accessory", "accessory") one-hot slot!).
+        anchor_slot = self.slot_arr[anchor_idx]
+        anchor_art = str(self.cat_df.loc[anchor_idx, "articleType"])
+        if anchor_slot == "accessory":
+            for k, c in enumerate(cand_indices):
+                if self.slot_arr[c] != "accessory":
+                    continue
+                harmony, _, _, _ = self._color_harmony(anchor_idx, c)
+                cos_sim = float(np.dot(self.embs[anchor_idx], self.embs[c]))
+                same_season = (
+                    self.season_arr[anchor_idx] == self.season_arr[c]
+                    or self.season_arr[anchor_idx] == "All"
+                    or self.season_arr[c] == "All"
+                )
+                cand_art = str(self.cat_df.loc[c, "articleType"])
+                dup_penalty = 0.45 if cand_art == anchor_art else 0.0
+                acc_score = 0.55 * harmony + 0.20 * (0.5 + 0.5 * cos_sim) + (0.08 if same_season else 0.0) - dup_penalty
+                base[k] = float(np.clip(acc_score, 0.08, 0.92))
         bonuses = np.array([self._stylist_bonus(anchor_idx, c) for c in cand_indices], dtype=np.float32)
         return np.clip(base + bonuses, 0.05, 0.99)
 
@@ -525,7 +589,8 @@ class VibeFitEngine:
             elif any(k in t for k in ["brunch", "smart casual", "semi formal"]):
                 occ, style = "smart_casual", "minimal"
 
-        # Venue refinement (CRITICAL FIX: venue OVERRIDES formality — beach date = 2, hotel date = 4!)
+        # Multi-cue venue & occasion resolver (handles compound prompts like
+        # "beach wedding", "party on a beach", "brunch at a cafe", "fine dining at a hotel"!)
         venue = "general"
         explicit_sport_activity = bool(re.search(
             r"\b(?:gym|sports?|workouts?|fitness|running|run|jogging|jog|yoga|badminton|training|cardio|surf(?:ing)?|swim(?:ming)?|volleyball)\b",
@@ -533,32 +598,67 @@ class VibeFitEngine:
         ))
         formality_map = {"sports": 1, "casual": 2, "smart_casual": 3, "date_night": 4, "party": 4, "ethnic": 4, "formal": 5}
         formality_target = formality_map.get(occ, 3)
+
+        matched_cues = []
         for kw, (v_name, v_occ, v_form) in VENUE_HINTS.items():
-            if kw in t:
-                venue = v_name
-                formality_target = v_form  # ALWAYS respect venue dress code (beach != hotel!)
-                if v_name == "gym":
-                    occ = "sports"
-                elif v_name == "office":
-                    occ = "formal"
-                elif v_name == "temple":
+            if re.search(rf"\b{re.escape(kw)}\b", t):
+                matched_cues.append((kw, v_name, v_occ, v_form))
+
+        if matched_cues:
+            matched_venues = {c[1] for c in matched_cues}
+            matched_occs = {c[2] for c in matched_cues}
+            # 1. Surface-constrained physical setting takes priority for venue safety
+            #    ("beach wedding" -> beach footwear/safety, "party on a beach" -> beach).
+            if "beach" in matched_venues:
+                venue = "beach"
+                if matched_occs & {"ethnic"} or re.search(r"\b(?:wedding|shaadi|sangeet|reception|ceremony)\b", t):
                     occ = "ethnic"
-                elif v_name == "beach":
-                    explicit_beach_activity = re.search(r"\b(?:surf(?:ing)?|swim(?:ming)?|beach volleyball|beach run|beach workout)\b", t)
-                    explicit_evening = re.search(r"\b(?:date night|dinner|party|wedding)\b", t)
-                    if explicit_beach_activity:
-                        occ = "sports"
-                    elif not explicit_evening:
-                        # Generic beach requests are casual even when the NLP
-                        # model guesses sports or smart-casual from a short prompt.
-                        occ = "casual"
-                elif occ == "casual" and v_occ in ("date_night", "ethnic", "formal", "party", "smart_casual"):
-                    occ = v_occ
+                    formality_target = 4
+                elif "party" in matched_occs or re.search(r"\b(?:party|club|cocktail)\b", t):
+                    occ = "party"
+                    formality_target = 3
+                elif re.search(r"\b(?:surf(?:ing)?|swim(?:ming)?|beach volleyball|beach run|beach workout)\b", t):
+                    occ = "sports"
+                    formality_target = 1
+                elif re.search(r"\b(?:date|dinner|romantic|sunset dinner)\b", t):
+                    occ = "date_night"
+                    formality_target = 2
+                else:
+                    occ = "casual"
+                    formality_target = 2
+            elif "gym" in matched_venues:
+                venue = "gym"
+                occ = "sports"
+                formality_target = 1
+            else:
+                # Prefer the highest-formality / most specific matched cue
+                best_kw, best_venue, best_occ, best_form = max(
+                    matched_cues,
+                    key=lambda c: (c[3], len(c[0])),
+                )
+                venue = best_venue
+                formality_target = best_form
+                # Preserve specific occasion modifiers (e.g., "brunch at a cafe" -> smart_casual @ 3,
+                # "wedding dinner" -> ethnic @ 5, "fine dining date at a hotel" -> date_night @ 5).
+                if "wedding_hall" in matched_venues or "temple" in matched_venues:
+                    occ = "ethnic"
+                    formality_target = max(formality_target, 4)
+                elif "office" in matched_venues:
+                    occ = "formal"
+                    formality_target = 5
+                elif "smart_casual" in matched_occs and best_occ == "casual":
+                    occ = "smart_casual"
+                    formality_target = max(formality_target, 3)
+                elif "date_night" in matched_occs and best_occ in ("casual", "smart_casual"):
+                    occ = "date_night"
+                elif occ == "casual" and best_occ in ("date_night", "ethnic", "formal", "party", "smart_casual"):
+                    occ = best_occ
                 elif occ == "sports" and not explicit_sport_activity:
-                    # A stray sports prediction should not turn a plain hotel,
-                    # restaurant, campus, or wedding-hall prompt into gymwear.
-                    occ = v_occ
-                break
+                    occ = best_occ
+                # Keep explicit "brunch" elevated inside cafe
+                if venue == "cafe" and re.search(r"\bbrunch\b", t):
+                    occ = "smart_casual"
+                    formality_target = max(formality_target, 3)
 
         # BUG FIX #1: Explicit gender toggle from Android app ALWAYS wins!
         if gender_override in ("Men", "Women"):
@@ -575,6 +675,8 @@ class VibeFitEngine:
         v_prof = VENUE_PROFILES.get(venue)
         if v_prof is not None:
             allowed_usages = list(v_prof["allowed_usages"])
+            if venue == "beach" and occ == "ethnic":
+                allowed_usages.extend(["ethnic", "party"])
         else:
             occ_to_usages = {
                 "date_night": ["party", "smart_casual", "formal"],
@@ -617,6 +719,12 @@ class VibeFitEngine:
                 "Sweatshirts": "Sweatshirt", "Skirts": "Skirt", "Jumpsuit": "Jumpsuit",
             }
             item_note = f"{singular_map.get(article, article)} only"
+        supabase_img_base = os.getenv("SUPABASE_IMAGE_BASE_URL", "").strip().rstrip("/")
+        image_url = (
+            f"{supabase_img_base}/{pid}.jpg"
+            if supabase_img_base
+            else f"{base_url.rstrip('/')}/api/image/{pid}"
+        )
         return ProductCard(
             id=pid,
             name=str(r["productDisplayName"]),
@@ -632,7 +740,7 @@ class VibeFitEngine:
             platform=str(r["platform"]),
             price_inr=int(r["price_inr"]),
             buy_url=str(r["buy_url"]),
-            image_url=f"{base_url.rstrip('/')}/api/image/{pid}",
+            image_url=image_url,
             item_only_note=item_note,
         )
 
@@ -648,8 +756,20 @@ class VibeFitEngine:
 
         v_prof = VENUE_PROFILES.get(venue)
         if v_prof is not None:
-            cand = df[~df["articleType"].isin(v_prof["avoid_types"])]
-            if venue == "beach":
+            avoid_types = set(v_prof["avoid_types"])
+            # For a beach wedding ("beach" + "ethnic"), allow breezy ethnic wear
+            # while still keeping sand-safe footwear (no heels!).
+            if venue == "beach" and occasion == "ethnic":
+                avoid_types -= {"Sarees", "Lehenga Choli", "Kurta Sets", "Nehru Jackets"}
+            cand = df[~df["articleType"].isin(avoid_types)]
+            if venue == "beach" and occasion == "ethnic":
+                beach_ethnic_types = ethnic_types | {
+                    "Flats", "Sandals", "Flip Flops", "Earrings", "Jewellery Set",
+                    "Necklace and Chains", "Bangle", "Bracelet", "Watches",
+                    "Clutches", "Handbags",
+                }
+                cand = cand[cand["articleType"].isin(beach_ethnic_types)]
+            if venue == "beach" and occasion != "ethnic":
                 # Beanies are catalogued as Caps; they are not beach sun hats.
                 cand = cand[~cand["productDisplayName"].fillna("").str.contains(r"(?i)\bbeanie\b", regex=True)]
                 cand = cand[~((cand["articleType"] == "Shorts") & cand["productDisplayName"].fillna("").str.contains(r"(?i)\b(?:pants|trousers?|denim)\b", regex=True))]
@@ -669,7 +789,7 @@ class VibeFitEngine:
                     cand = light_caps
             if venue not in ("temple", "wedding_hall") and occasion != "ethnic":
                 cand = cand[~cand["articleType"].isin(ethnic_types)]
-            if venue in ("hotel", "rooftop", "office"):
+            if venue in ("hotel", "rooftop", "office", "restaurant"):
                 no_graphic = cand[~((cand["slot"].isin(["top", "onepiece"])) & (cand["pattern"].isin(["printed", "checked"])))]
                 if len(no_graphic) >= 12:
                     cand = no_graphic
@@ -786,6 +906,7 @@ class VibeFitEngine:
             gender_df = gender_df[~gender_df["articleType"].isin(mens_exclude)]
         strict_df = self._filter_by_occasion_rules(gender_df, intent.occasion, intent.venue)
         sub = strict_df[strict_df["usage"].isin(intent.allowed_usages)].copy()
+        beach_sun_accessories = intent.venue == "beach" and intent.occasion != "ethnic"
         # Keep strict occasion rules even when relaxing usage tag!
         if len(sub) < 18:
             sub = strict_df.copy()
@@ -825,10 +946,14 @@ class VibeFitEngine:
                     & (strict_df["price_inr"] <= max_price)
                     & (~strict_df["id"].isin(exclude_ids))
                 ]
-            if intent.venue == "beach" and slot_name == "accessory" and used_accessory_types:
+            if beach_sun_accessories and slot_name == "accessory" and used_accessory_types:
                 missing_sun_gear = {"Caps", "Sunglasses"} - used_accessory_types
                 alternate = p[p["articleType"].isin(missing_sun_gear)]
                 p = alternate
+            elif intent.venue == "beach" and slot_name == "accessory" and used_accessory_types:
+                alternate = p[~p["articleType"].isin(used_accessory_types)]
+                if len(alternate):
+                    p = alternate
             if intent.venue == "beach" and slot_name == "bottom" and explicitly_wants_shorts:
                 shorts = p[p["articleType"] == "Shorts"]
                 if len(shorts):
@@ -913,18 +1038,19 @@ class VibeFitEngine:
                         c for c in pool if int(self.cat_df.loc[c, "price_inr"]) <= cap
                     ]
                     if intent.venue == "beach":
-                        # Keep enough budget for beach footwear plus one cap and
-                        # one pair of sunglasses. Relax a soft slot share only
-                        # if needed to keep the complete set feasible.
+                        # Keep enough budget for beach footwear and, for casual
+                        # beach boards, one cap and one pair of sunglasses.
                         reserve = 0
                         if slot_name in {"top", "bottom"}:
-                            reserve = min_beach_footwear + sum(min_beach_accessory_by_type.values())
-                        elif slot_name == "footwear":
+                            reserve = min_beach_footwear
+                            if beach_sun_accessories:
+                                reserve += sum(min_beach_accessory_by_type.values())
+                        elif slot_name == "footwear" and beach_sun_accessories:
                             reserve = sum(min_beach_accessory_by_type.values())
                         within_slot_cap = []
                         for candidate_idx in pool:
                             candidate_reserve = reserve
-                            if slot_name == "accessory":
+                            if slot_name == "accessory" and beach_sun_accessories:
                                 selected_type = str(self.cat_df.loc[candidate_idx, "articleType"])
                                 missing_after_choice = {"Caps", "Sunglasses"} - used_accessory_types - {selected_type}
                                 candidate_reserve = sum(
@@ -938,7 +1064,7 @@ class VibeFitEngine:
                             within_slot_cap = []
                             for candidate_idx in pool:
                                 candidate_reserve = reserve
-                                if slot_name == "accessory":
+                                if slot_name == "accessory" and beach_sun_accessories:
                                     selected_type = str(self.cat_df.loc[candidate_idx, "articleType"])
                                     missing_after_choice = {"Caps", "Sunglasses"} - used_accessory_types - {selected_type}
                                     candidate_reserve = sum(
