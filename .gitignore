@@ -1,0 +1,36 @@
+# Python / backend environments & caches
+.venv/
+backend/.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# macOS / editor metadata
+.DS_Store
+*.iml
+.idea/
+.vscode/
+
+# Flutter build & tool caches (kept clean alongside mobile_flutter/.gitignore)
+mobile_flutter/.dart_tool/
+mobile_flutter/build/
+mobile_flutter/.flutter-plugins
+mobile_flutter/.flutter-plugins-dependencies
+mobile_flutter/.packages
+mobile_flutter/android/.gradle/
+mobile_flutter/android/local.properties
+mobile_flutter/android/app/debug/
+mobile_flutter/android/app/profile/
+mobile_flutter/android/app/release/
+
+# Large binary archives & 5,813 generated product JPEGs
+# (GitHub hard limit is 100 MB/file; vibefit_hd_images.zip is 111 MB)
+# Regenerate via VibeFit_Colab_Train_All_Models.ipynb / VibeFit_Upgrade_HD_Images.ipynb
+*.zip
+backend/images/
+
+# Environment / secrets (safety net)
+.env
+.env.*
+kaggle.json
