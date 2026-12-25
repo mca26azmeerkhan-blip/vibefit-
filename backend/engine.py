@@ -720,10 +720,11 @@ class VibeFitEngine:
             }
             item_note = f"{singular_map.get(article, article)} only"
         supabase_img_base = os.getenv("SUPABASE_IMAGE_BASE_URL", "").strip().rstrip("/")
+        local_image_exists = (self.images_dir / f"{pid}.jpg").is_file()
         image_url = (
-            f"{supabase_img_base}/{pid}.jpg"
-            if supabase_img_base
-            else f"{base_url.rstrip('/')}/api/image/{pid}"
+            f"{base_url.rstrip('/')}/api/image/{pid}"
+            if local_image_exists or not supabase_img_base
+            else f"{supabase_img_base}/{pid}.jpg"
         )
         return ProductCard(
             id=pid,
