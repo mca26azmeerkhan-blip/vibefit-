@@ -30,6 +30,33 @@ class ApiService {
     return trimmed.replaceFirst(RegExp(r'/+$'), '');
   }
 
+  static int requestedOutfitCount(String query) {
+    final match = RegExp(
+      r'\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:different\s+)?(?:out\s*fits?|looks?)\b',
+      caseSensitive: false,
+    ).firstMatch(query);
+    if (match == null) return 3;
+
+    const words = {
+      'one': 1,
+      'two': 2,
+      'three': 3,
+      'four': 4,
+      'five': 5,
+      'six': 6,
+      'seven': 7,
+      'eight': 8,
+      'nine': 9,
+      'ten': 10,
+    };
+    final token = match.group(1)!.toLowerCase();
+    final count = int.tryParse(token) ?? words[token]!;
+    if (count < 1 || count > 5) {
+      throw const FormatException('Request between 1 and 5 outfits.');
+    }
+    return count;
+  }
+
   Uri _endpoint(String path) => Uri.parse('${normalizeBaseUrl(baseUrl)}$path');
 
   static String _errorMessage(http.Response response) {

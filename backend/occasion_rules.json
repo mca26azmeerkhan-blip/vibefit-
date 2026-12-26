@@ -29,6 +29,16 @@
     "footwear_colors": ["Black", "Brown", "Tan", "Beige", "White", "Grey"],
     "footwear_types": ["Sandals", "Flats"]
   },
+  "holi": {
+    "words": ["holi"],
+    "occasion": "casual",
+    "formality": 2,
+    "colors": ["White", "Off White", "Pink", "Yellow", "Green", "Blue", "Orange", "Red", "Purple"],
+    "footwear_colors": ["White", "Off White", "Pink", "Yellow", "Green", "Blue", "Orange", "Red", "Purple"],
+    "footwear_types": ["Flip Flops", "Sandals", "Sports Sandals"],
+    "extra_bottom_types": ["Capris", "Leggings", "Track Pants"],
+    "casual": true
+  },
   "mehendi": {
     "words": ["mehendi", "mehndi"],
     "occasion": "ethnic",

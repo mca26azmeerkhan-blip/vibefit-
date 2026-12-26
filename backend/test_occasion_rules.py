@@ -3,6 +3,7 @@ from pathlib import Path
 
 import occasion_rules
 from engine import VibeFitEngine, extract_color
+from schemas import SwapRequest
 
 
 class OccasionRulesTests(unittest.TestCase):
@@ -14,13 +15,13 @@ class OccasionRulesTests(unittest.TestCase):
             backend_dir / "images",
         )
 
-    def recommend(self, query, gender="Women", budget=4000):
+    def recommend(self, query, gender="Women", budget=4000, n_outfits=1):
         return self.engine.recommend(
             query=query,
             base_url="http://localhost:8000",
             gender_override=gender,
             budget_override=budget,
-            n_outfits=1,
+            n_outfits=n_outfits,
         )
 
     def test_occasion_rules_return_complete_budgeted_outfits(self):
@@ -95,6 +96,78 @@ class OccasionRulesTests(unittest.TestCase):
             {item.article_type for item in outfits[0].items},
         )
         self.assertIn("footwear", {item.slot for item in outfits[0].items})
+
+    def test_holi_returns_two_colorful_outfits_under_budget(self):
+        for gender in ("Women", "Men"):
+            with self.subTest(gender=gender):
+                intent, outfits = self.recommend(
+                    "I need 2 outfits for Holi",
+                    gender=gender,
+                    budget=2000,
+                    n_outfits=2,
+                )
+                self.assertEqual(intent.venue, "holi")
+                self.assertEqual(len(outfits), 2)
+                self.assertTrue(all(outfit.total_inr <= 2000 for outfit in outfits))
+                self.assertTrue(
+                    all(
+                        {"top", "bottom", "footwear"}
+                        <= {item.slot for item in outfit.items}
+                        for outfit in outfits
+                    )
+                )
+                rule = occasion_rules.RULES["holi"]
+                for outfit in outfits:
+                    for item in outfit.items:
+                        allowed_colors = (
+                            rule["footwear_colors"]
+                            if item.slot == "footwear"
+                            else rule["colors"]
+                        )
+                        self.assertIn(item.base_color, allowed_colors)
+                outfit_item_ids = [
+                    {item.id for item in outfit.items} for outfit in outfits
+                ]
+                self.assertNotEqual(outfit_item_ids[0], outfit_item_ids[1])
+
+    def test_holi_schema_and_swaps_keep_the_occasion_palette(self):
+        intent, outfits = self.recommend(
+            "Holi outfit", gender="Women", budget=2000, n_outfits=1
+        )
+        outfit = outfits[0]
+        top = next(item for item in outfit.items if item.slot == "top")
+        request = SwapRequest(
+            gender="Women",
+            occasion=intent.occasion,
+            venue=intent.venue,
+            formality_target=intent.formality_target,
+            budget_inr=intent.budget_inr,
+            allowed_usages=intent.allowed_usages,
+            outfit_item_ids=[item.id for item in outfit.items],
+            slot_to_swap="top",
+            item_id_to_swap=top.id,
+        )
+        _, _, candidates = self.engine.swap_item(
+            gender=request.gender,
+            occasion=request.occasion,
+            venue=request.venue,
+            allowed_usages=request.allowed_usages,
+            formality_target=request.formality_target,
+            budget_inr=request.budget_inr,
+            outfit_item_ids=request.outfit_item_ids,
+            slot_to_swap=request.slot_to_swap,
+            exclude_ids=request.exclude_ids,
+            top_k=request.top_k,
+            base_url="http://localhost:8000",
+            item_id_to_swap=request.item_id_to_swap,
+        )
+        self.assertTrue(candidates)
+        self.assertTrue(
+            all(
+                candidate.item.base_color in occasion_rules.RULES["holi"]["colors"]
+                for candidate in candidates
+            )
+        )
 
     def test_dinner_look_includes_shoes_and_not_a_wallet(self):
         _, outfits = self.recommend("dinner")

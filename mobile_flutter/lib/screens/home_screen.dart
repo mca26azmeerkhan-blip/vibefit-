@@ -235,6 +235,15 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
+    late final int nOutfits;
+    try {
+      nOutfits = ApiService.requestedOutfitCount(query);
+    } on FormatException catch (error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
+      );
+      return;
+    }
     setState(() => _loading = true);
     try {
       final resp = await _api.recommend(
@@ -242,6 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
         gender: _gender,
         budgetInr: _budget.round(),
         preferredColor: _selectedColor,
+        nOutfits: nOutfits,
       );
       if (!mounted) return;
       setState(() => _loading = false);

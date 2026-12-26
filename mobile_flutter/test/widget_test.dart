@@ -50,4 +50,15 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('requested outfit count is read from the prompt and bounded', () {
+    expect(ApiService.requestedOutfitCount('I need 2 outfits for Holi'), 2);
+    expect(ApiService.requestedOutfitCount('give me 2 out fit for Holi'), 2);
+    expect(ApiService.requestedOutfitCount('show me two different looks'), 2);
+    expect(ApiService.requestedOutfitCount('Holi outfit'), 3);
+    expect(
+      () => ApiService.requestedOutfitCount('show me 6 outfits'),
+      throwsFormatException,
+    );
+  });
 }

@@ -112,6 +112,7 @@ Aliases are keyword rules, not learned venue classes. The specific `fine dining`
 | Cafe | casual, smart casual | Soft daytime tones (beige, white, cream, olive, blue, pink, peach); solid/striped/floral/checked; casual shoes/flats/sandals. Excludes trackwear, flip-flops, sports footwear, suits, blazers, sarees, lehenga, formal shoes, and ties. |
 | Campus | casual, smart casual | Everyday student palette; casual shoes/sports shoes/flats/sandals; backpacks & watches welcome. Excludes suits, blazers, sarees, lehenga, heels, formal shoes, clutches, ties, Nehru jackets, and tracksuits. |
 | Wedding hall | ethnic, party | Festive celebratory palette (maroon, red, gold, cream, pink, mustard, green, teal, navy); solid/textured/floral; heels/flats/formal shoes/sandals. Excludes trackwear, shorts, T-shirts, sweatshirts, jeans, sports footwear, flip-flops, backpacks, caps, and leggings. |
+| Holi | casual | Bright or light-color tops with comfortable casual bottoms; sandals or flip-flops. Outfits stay within the stated budget. |
 
 ### Occasion matrix: current filters and the next styling layer
 

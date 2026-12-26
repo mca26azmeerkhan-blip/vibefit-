@@ -22,7 +22,7 @@ KNOWN = re.compile(
     r"club|lounge|airport|flight|travel|college|campus|funeral|condolence|"
     r"cremation|prayer meet|shok sabha|terahvi|haldi|mehendi|mehndi|"
     r"gurdwara|mosque|masjid|namaz|convocation|graduation|court|hearing|"
-    r"hospital)\b"
+    r"hospital|holi)\b"
 )
 
 
@@ -66,6 +66,7 @@ def templates(rule: dict, gender: str) -> list[list[tuple[str, set[str]]]]:
     if rule.get("casual"):
         top_types = {"Shirts", "Tshirts", "Tops"} if gender == "Women" else {"Shirts", "Tshirts"}
         bottom_types = {"Jeans", "Trousers", "Shorts", "Skirts"} if gender == "Women" else {"Jeans", "Trousers", "Shorts"}
+        bottom_types.update(rule.get("extra_bottom_types", []))
         return [[("top", top_types), ("bottom", bottom_types), shoes]]
 
     if rule.get("western"):

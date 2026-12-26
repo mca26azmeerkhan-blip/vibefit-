@@ -16,12 +16,14 @@ For the complete prompt templates, model-training explanation, current occasion/
 ## 2. Occasion-specific styling
 
 The backend loads `backend/occasion_rules.json` at startup. Its defaults cover
-funerals (including Christian funerals), Haldi, Mehendi, Gurdwara/mosque visits,
-convocations, court appearances, and hospital visits. Barbecue/cookout requests
-use a separate casual outfit template. These are flexible styling defaults, not
-fixed cultural requirements. Edit the JSON to tune the palettes and restart
-FastAPI to load changes. Requests without a recognizable occasion return a
-message asking for one instead of guessing.
+funerals (including Christian funerals), Haldi, Holi, Mehendi, Gurdwara/mosque
+visits, convocations, court appearances, and hospital visits. Barbecue/cookout
+requests use a separate casual outfit template. These are flexible styling
+defaults, not fixed cultural requirements. Edit the JSON to tune the palettes
+and restart FastAPI to load changes. Requests without a recognizable occasion
+return a message asking for one instead of guessing. You can request a specific
+number of looks in the prompt (1–5), for example, “I need 2 outfits for Holi”;
+the default is 3.
 
 Run the focused integration tests from the project root:
 
