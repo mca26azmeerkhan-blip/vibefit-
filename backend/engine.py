@@ -54,12 +54,19 @@ VENUE_HINTS = {
     "cafe": ("cafe", "casual", 2),
     "coffee": ("cafe", "casual", 2),
     "club": ("club", "party", 4),
+    "cocktail": ("club", "party", 4),
+    "prom": ("club", "party", 4),
+    "farewell": ("club", "party", 4),
     "lounge": ("club", "party", 4),
     "bar": ("club", "party", 4),
     "office": ("office", "formal", 5),
     "interview": ("office", "formal", 5),
     "corporate": ("office", "formal", 5),
     "meeting": ("office", "formal", 5),
+    "workwear": ("office", "formal", 5),
+    "presentation": ("office", "formal", 5),
+    "conference": ("office", "formal", 5),
+    "internship": ("office", "formal", 5),
     "gym": ("gym", "sports", 1),
     "workout": ("gym", "sports", 1),
     "running": ("gym", "sports", 1),
@@ -73,6 +80,7 @@ VENUE_HINTS = {
     "mandap": ("wedding_hall", "ethnic", 4),
     "banquet": ("wedding_hall", "ethnic", 4),
     "wedding": ("wedding_hall", "ethnic", 4),
+    "reception": ("wedding_hall", "ethnic", 5),
     "shaadi": ("wedding_hall", "ethnic", 4),
     "sangeet": ("wedding_hall", "ethnic", 4),
     "beach": ("beach", "casual", 2),
@@ -634,10 +642,11 @@ class VibeFitEngine:
                 occ = "sports"
                 formality_target = 1
             else:
-                # Prefer the highest-formality / most specific matched cue
+                # Prefer the highest-formality / most specific matched cue;
+                # treat "dinner" as an occasion modifier rather than overriding a real venue ("hotel", "rooftop", "restaurant").
                 best_kw, best_venue, best_occ, best_form = max(
                     matched_cues,
-                    key=lambda c: (c[3], len(c[0])),
+                    key=lambda c: (0 if c[0] == "dinner" else 1, c[3], len(c[0])),
                 )
                 venue = best_venue
                 formality_target = best_form
@@ -681,6 +690,13 @@ class VibeFitEngine:
                 gender = "Women"
 
         rule_id = occ_rules.detect(query)
+        # Keep more specific venue profiles (hotel/rooftop/beach/restaurant)
+        # when a user writes phrases like "hotel dinner" or "beach dinner".
+        if rule_id == "dinner" and (
+            venue in ("hotel", "rooftop", "beach", "temple", "wedding_hall", "office")
+            or (venue == "restaurant" and occ_rules.has_word(t, "restaurant"))
+        ):
+            rule_id = None
         if rule_id:
             rule = occ_rules.RULES[rule_id]
             venue = rule_id
@@ -717,6 +733,7 @@ class VibeFitEngine:
             formality_target=formality_target,
             allowed_usages=allowed_usages,
             preferred_color=color_override or extract_color(query),
+            excluded_colors=sorted(occ_rules.excluded_colors(query, COLOR_KEYWORDS)),
             budget_inr=int(budget_override or extract_budget_inr(query)),
         )
 
@@ -739,11 +756,16 @@ class VibeFitEngine:
             }
             item_note = f"{singular_map.get(article, article)} only"
         supabase_img_base = os.getenv("SUPABASE_IMAGE_BASE_URL", "").strip().rstrip("/")
+        image_source = os.getenv("IMAGE_SOURCE", "auto").strip().lower()
         local_image_exists = (self.images_dir / f"{pid}.jpg").is_file()
+        use_supabase = bool(supabase_img_base) and (
+            image_source == "supabase"
+            or (image_source == "auto" and not local_image_exists)
+        )
         image_url = (
-            f"{base_url.rstrip('/')}/api/image/{pid}"
-            if local_image_exists or not supabase_img_base
-            else f"{supabase_img_base}/{pid}.jpg"
+            f"{supabase_img_base}/{pid}.jpg"
+            if use_supabase
+            else f"{base_url.rstrip('/')}/api/image/{pid}"
         )
         return ProductCard(
             id=pid,
@@ -936,6 +958,11 @@ class VibeFitEngine:
             gender_df = gender_df[~gender_df["articleType"].isin(mens_exclude)]
 
         rule_id = occ_rules.detect(query)
+        if rule_id == "dinner" and (
+            intent.venue in ("hotel", "rooftop", "beach", "temple", "wedding_hall", "office")
+            or (intent.venue == "restaurant" and occ_rules.has_word(query, "restaurant"))
+        ):
+            rule_id = None
         if rule_id:
             rule = occ_rules.RULES[rule_id]
             intent = intent.model_copy(update={
@@ -1206,6 +1233,9 @@ class VibeFitEngine:
                 platforms_used=plats,
                 items=cards,
             ))
+        outfits.sort(key=lambda o: o.match_score, reverse=True)
+        for rank, outfit in enumerate(outfits, start=1):
+            outfit.outfit_no = rank
         return intent, outfits
 
     def _rule_pool(
@@ -1297,6 +1327,10 @@ class VibeFitEngine:
             if len(outfits) == n_outfits:
                 break
 
+        # Present highest-scoring look first as Look #1
+        outfits.sort(key=lambda o: o.match_score, reverse=True)
+        for rank, outfit in enumerate(outfits, start=1):
+            outfit.outfit_no = rank
         return outfits
 
     def _explain_swap(self, cand_idx: int, locked_indices: List[int]) -> str:
@@ -1335,9 +1369,11 @@ class VibeFitEngine:
         top_k: int,
         base_url: str,
         item_id_to_swap: Optional[int] = None,
+        excluded_colors: Optional[List[str]] = None,
     ) -> Tuple[List[int], int, List[SwapCandidate]]:
         locked_indices: List[int] = []
         current_slot_ids: List[int] = []
+        banned_colors = {c.strip() for c in (excluded_colors or []) if c and c.strip()}
 
         for pid in outfit_item_ids:
             idx = self.id_to_idx.get(int(pid))
@@ -1361,6 +1397,8 @@ class VibeFitEngine:
         strict_gender = self._filter_by_occasion_rules(
             self.cat_df[self.cat_df["gender"].isin([gender, "Unisex"])], occasion, venue
         )
+        if banned_colors:
+            strict_gender = strict_gender[~strict_gender["baseColour"].isin(banned_colors)]
         cands_df = strict_gender[
             (strict_gender["slot"] == slot_to_swap)
             & (strict_gender["usage"].isin(allowed_usages))
@@ -1390,8 +1428,11 @@ class VibeFitEngine:
                 for slot, types in template:
                     if slot == slot_to_swap:
                         rule_types.update(types)
+            rule_frame = self.cat_df[self.cat_df["gender"].isin([gender, "Unisex"])]
+            if banned_colors:
+                rule_frame = rule_frame[~rule_frame["baseColour"].isin(banned_colors)]
             cands_df = self._rule_pool(
-                self.cat_df[self.cat_df["gender"].isin([gender, "Unisex"])],
+                rule_frame,
                 rule,
                 slot_to_swap,
                 rule_types,

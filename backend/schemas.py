@@ -14,6 +14,7 @@ Venue = Literal[
     "club", "travel", "restaurant", "cafe", "campus", "wedding_hall",
     "funeral", "funeral_christian", "haldi", "mehendi", "gurdwara_mosque",
     "convocation", "court", "hospital", "barbecue", "holi",
+    "dinner", "sangeet", "navratri",
 ]
 StyleVibe = Literal["bold", "classy", "ethnic", "minimal", "sporty", "streetwear"]
 
@@ -49,6 +50,7 @@ class SwapRequest(BaseModel):
     slot_to_swap: Slot = Field(..., example="top")
     item_id_to_swap: Optional[int] = Field(None, description="Exact board item to replace; disambiguates repeated accessory slots.")
     exclude_ids: List[int] = Field(default_factory=list)
+    excluded_colors: List[str] = Field(default_factory=list)
     top_k: int = Field(5, ge=1, le=10)
 
     @field_validator("outfit_item_ids")
@@ -97,6 +99,7 @@ class ParsedIntent(BaseModel):
     formality_target: int = Field(ge=1, le=5)
     allowed_usages: List[Usage]
     preferred_color: Optional[str] = None
+    excluded_colors: List[str] = Field(default_factory=list)
     budget_inr: int = Field(ge=500, le=50000)
 
 

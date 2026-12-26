@@ -64,6 +64,7 @@ class ParsedIntent {
   final int formalityTarget;
   final List<String> allowedUsages;
   final String? preferredColor;
+  final List<String> excludedColors;
   final int budgetInr;
 
   const ParsedIntent({
@@ -75,6 +76,7 @@ class ParsedIntent {
     required this.formalityTarget,
     required this.allowedUsages,
     this.preferredColor,
+    this.excludedColors = const [],
     required this.budgetInr,
   });
 
@@ -87,6 +89,9 @@ class ParsedIntent {
         formalityTarget: j['formality_target'] as int,
         allowedUsages: List<String>.from(j['allowed_usages'] as List),
         preferredColor: j['preferred_color'] as String?,
+        excludedColors: List<String>.from(
+          (j['excluded_colors'] as List?) ?? const [],
+        ),
         budgetInr: j['budget_inr'] as int,
       );
 }

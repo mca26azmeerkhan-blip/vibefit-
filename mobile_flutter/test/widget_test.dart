@@ -61,4 +61,11 @@ void main() {
       throwsFormatException,
     );
   });
+
+  test('requested budget is extracted from the prompt when present', () {
+    expect(ApiService.requestedBudgetInr('Holi outfit under 2000'), 2000);
+    expect(ApiService.requestedBudgetInr('date night below 3.5k'), 3500);
+    expect(ApiService.requestedBudgetInr('formal look ₹4,500'), 4500);
+    expect(ApiService.requestedBudgetInr('Holi outfit'), isNull);
+  });
 }

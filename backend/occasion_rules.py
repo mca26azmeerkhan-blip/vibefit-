@@ -14,15 +14,18 @@ RULES = {
 }
 
 KNOWN = re.compile(
-    r"\b(?:date|dinner|romantic|anniversary|wedding|diwali|eid|festive|ethnic|"
-    r"kurta|saree|party|birthday|formal|casual|sports?|brunch|everyday|"
-    r"night out|barbecue|bbq|cookout|beach|office|interview|corporate|meeting|"
-    r"gym|workout|running|run|jogging|jog|yoga|badminton|temple|puja|pooja|"
-    r"mandap|banquet|shaadi|sangeet|rooftop|hotel|restaurant|cafe|coffee|"
-    r"club|lounge|airport|flight|travel|college|campus|funeral|condolence|"
+    r"\b(?:date|dinner|romantic|anniversary|wedding|reception|diwali|eid|festive|"
+    r"ethnic|kurta|saree|party|cocktail|prom|farewell|birthday|formal|casual|"
+    r"smart casual|sports?|brunch|everyday|hangout|movie night|night out|"
+    r"barbecue|bbq|cookout|beach|goa|resort|pool|vacation|office|interview|"
+    r"corporate|meeting|workwear|presentation|conference|internship|gym|"
+    r"workout|training|cardio|running|run|jogging|jog|yoga|badminton|surf(?:ing)?|"
+    r"swim(?:ming)?|volleyball|temple|puja|pooja|mandap|banquet|shaadi|sangeet|"
+    r"five star|taj|fine dining|rooftop|hotel|restaurant|cafe|coffee|club|lounge|"
+    r"airport|flight|travel|road trip|college|campus|funeral|condolence|"
     r"cremation|prayer meet|shok sabha|terahvi|haldi|mehendi|mehndi|"
     r"gurdwara|mosque|masjid|namaz|convocation|graduation|court|hearing|"
-    r"hospital|holi)\b"
+    r"hospital|holi|picnic|navratri|garba|dandiya)\b"
 )
 
 
@@ -42,17 +45,36 @@ def detect(query: str) -> Optional[str]:
 
 def excluded_colors(query: str, keywords: dict[str, str]) -> set[str]:
     found = set()
-    for word, color in keywords.items():
-        if re.search(
-            rf"\b(?:no|not|without|avoid|don'?t want|except)\s+"
-            rf"(?:any\s+|a\s+)?{re.escape(word)}\b",
-            query.lower(),
-        ):
-            found.add(color)
+    lower = query.lower()
+    # Handle single ("no black") and multi-color clauses ("without white and pink", "no black, grey or brown")
+    clauses = re.findall(
+        r"\b(?:no|not|without|avoid|don'?t want|except)\s+([^.;!?]+)",
+        lower,
+    )
+    for clause in clauses:
+        # Stop at contrastive transitions or new verb phrases so positive colors aren't banned
+        head = re.split(
+            r"\b(?:but|prefer(?:ably)?|instead|only|wear|want|like|pick|give|show|use|for|with)\b",
+            clause,
+            maxsplit=1,
+        )[0]
+        # Strip longer matched phrases after matching so "navy blue" doesn't also ban plain "blue"
+        masked = head.strip()
+        for word in sorted(keywords.keys(), key=len, reverse=True):
+            pat = rf"\b{re.escape(word)}\b"
+            if re.search(pat, masked):
+                found.add(keywords[word])
+                masked = re.sub(pat, " ", masked)
     return found
 
 
 def templates(rule: dict, gender: str) -> list[list[tuple[str, set[str]]]]:
+    if "templates" in rule and gender in rule["templates"]:
+        return [
+            [(slot, set(types)) for slot, types in tpl]
+            for tpl in rule["templates"][gender]
+        ]
+
     footwear_types = set(
         rule.get(
             "footwear_types",

@@ -110,6 +110,7 @@ def swap(req: SwapRequest, request: Request):
         top_k=req.top_k,
         base_url=base_url,
         item_id_to_swap=req.item_id_to_swap,
+        excluded_colors=req.excluded_colors,
     )
     return SwapResponse(
         slot_swapped=req.slot_to_swap,

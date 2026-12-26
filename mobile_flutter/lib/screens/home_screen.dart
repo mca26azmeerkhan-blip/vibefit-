@@ -244,12 +244,17 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
+    final promptBudget = ApiService.requestedBudgetInr(query);
+    final effectiveBudget = promptBudget ?? _budget.round();
+    if (promptBudget != null && promptBudget >= 1000 && promptBudget <= 15000) {
+      setState(() => _budget = promptBudget.toDouble());
+    }
     setState(() => _loading = true);
     try {
       final resp = await _api.recommend(
         query: query,
         gender: _gender,
-        budgetInr: _budget.round(),
+        budgetInr: effectiveBudget,
         preferredColor: _selectedColor,
         nOutfits: nOutfits,
       );

@@ -57,6 +57,29 @@ class ApiService {
     return count;
   }
 
+  static int? requestedBudgetInr(String query) {
+    final cleaned = query.toLowerCase().replaceAll(',', '');
+    final match = RegExp(
+      r'(?:under|below|within|budget|around|rs\.?|inr|₹)\s*(\d+(?:\.\d+)?)\s*(k)?',
+    ).firstMatch(cleaned);
+    if (match != null) {
+      var val = double.tryParse(match.group(1)!);
+      if (val == null) return null;
+      if (match.group(2) == 'k') {
+        val *= 1000;
+      } else if (val < 100) {
+        return null;
+      }
+      return val.round().clamp(500, 50000);
+    }
+    final shortK = RegExp(r'\b(\d+(?:\.\d+)?)\s*k\b').firstMatch(cleaned);
+    if (shortK != null) {
+      final val = double.tryParse(shortK.group(1)!);
+      if (val != null) return (val * 1000).round().clamp(500, 50000);
+    }
+    return null;
+  }
+
   Uri _endpoint(String path) => Uri.parse('${normalizeBaseUrl(baseUrl)}$path');
 
   static String _errorMessage(http.Response response) {
@@ -121,6 +144,7 @@ class ApiService {
     required String slotToSwap,
     required int itemIdToSwap,
     List<int> excludeIds = const [],
+    List<String> excludedColors = const [],
     int topK = 5,
   }) async {
     final resp = await http
@@ -138,6 +162,7 @@ class ApiService {
             'slot_to_swap': slotToSwap,
             'item_id_to_swap': itemIdToSwap,
             'exclude_ids': excludeIds,
+            'excluded_colors': excludedColors,
             'top_k': topK,
           }),
         )

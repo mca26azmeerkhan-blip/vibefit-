@@ -204,6 +204,101 @@ class OccasionRulesTests(unittest.TestCase):
             )
         )
 
+    def test_swap_preserves_excluded_colors(self):
+        intent, outfits = self.recommend(
+            "Holi outfit without white and pink",
+            gender="Women",
+            budget=2000,
+            n_outfits=1,
+        )
+        self.assertIn("White", intent.excluded_colors)
+        self.assertIn("Pink", intent.excluded_colors)
+        outfit = outfits[0]
+        self.assertNotIn("White", {i.base_color for i in outfit.items})
+        self.assertNotIn("Pink", {i.base_color for i in outfit.items})
+        top = next(i for i in outfit.items if i.slot == "top")
+        _, _, candidates = self.engine.swap_item(
+            gender=intent.gender,
+            occasion=intent.occasion,
+            venue=intent.venue,
+            allowed_usages=intent.allowed_usages,
+            formality_target=intent.formality_target,
+            budget_inr=intent.budget_inr,
+            outfit_item_ids=[i.id for i in outfit.items],
+            slot_to_swap="top",
+            exclude_ids=[top.id],
+            top_k=5,
+            base_url="http://localhost:8000",
+            item_id_to_swap=top.id,
+            excluded_colors=intent.excluded_colors,
+        )
+        self.assertTrue(candidates)
+        for cand in candidates:
+            self.assertNotIn(cand.item.base_color, {"White", "Pink"})
+
+    def test_reception_and_common_occasion_keywords_are_recognized(self):
+        for term in (
+            "reception", "cocktail", "prom", "farewell", "workwear",
+            "presentation", "conference", "internship", "hangout", "movie night",
+        ):
+            self.assertTrue(
+                occasion_rules.KNOWN.search(term),
+                f"Expected KNOWN to match {term!r}",
+            )
+        intent, outfits = self.recommend("I need a dress for a reception", "Women", 4000, 2)
+        self.assertEqual(intent.venue, "sangeet")
+        self.assertTrue(outfits)
+
+    def test_merged_zip_occasions_navratri_sangeet_picnic_dinner(self):
+        # Navratri / Garba returns bright ethnic outfit
+        intent, outfits = self.recommend("Garba outfit for Navratri", "Women", 4000, 1)
+        self.assertEqual(intent.venue, "navratri")
+        self.assertTrue(outfits)
+        self.assertIn("footwear", {i.slot for i in outfits[0].items})
+
+        # Picnic aliases to barbecue casual template
+        intent, outfits = self.recommend("picnic outfit", "Men", 4000, 1)
+        self.assertEqual(intent.venue, "barbecue")
+        self.assertTrue(outfits)
+
+        # Generic dinner uses custom template, while hotel dinner stays on hotel profile
+        intent_d, outfits_d = self.recommend("dinner", "Women", 4000, 1)
+        self.assertEqual(intent_d.venue, "dinner")
+        self.assertTrue(outfits_d)
+        self.assertIn("footwear", {i.slot for i in outfits_d[0].items})
+
+        intent_h, outfits_h = self.recommend("hotel dinner", "Men", 4000, 1)
+        self.assertEqual(intent_h.venue, "hotel")
+        self.assertTrue(outfits_h)
+
+    def test_image_source_env_switch(self):
+        import os
+        old_base = os.environ.get("SUPABASE_IMAGE_BASE_URL")
+        old_mode = os.environ.get("IMAGE_SOURCE")
+        try:
+            os.environ["SUPABASE_IMAGE_BASE_URL"] = "https://example.supabase.co/storage/v1/object/public/vibefit-images"
+            os.environ["IMAGE_SOURCE"] = "supabase"
+            _, outfits = self.recommend("Holi outfit", "Women", 2000, 1)
+            self.assertTrue(outfits[0].items[0].image_url.startswith("https://example.supabase.co/"))
+            os.environ["IMAGE_SOURCE"] = "local"
+            _, outfits_local = self.recommend("Holi outfit", "Women", 2000, 1)
+            self.assertTrue(outfits_local[0].items[0].image_url.startswith("http://localhost:8000/api/image/"))
+        finally:
+            if old_base is None:
+                os.environ.pop("SUPABASE_IMAGE_BASE_URL", None)
+            else:
+                os.environ["SUPABASE_IMAGE_BASE_URL"] = old_base
+            if old_mode is None:
+                os.environ.pop("IMAGE_SOURCE", None)
+            else:
+                os.environ["IMAGE_SOURCE"] = old_mode
+
+    def test_multi_look_holi_sorted_by_best_match_score(self):
+        _, outfits = self.recommend("I need 2 outfits for Holi", "Men", 2000, 2)
+        self.assertEqual(len(outfits), 2)
+        self.assertGreaterEqual(outfits[0].match_score, outfits[1].match_score)
+        self.assertEqual([o.outfit_no for o in outfits], [1, 2])
+
 
 if __name__ == "__main__":
     unittest.main()

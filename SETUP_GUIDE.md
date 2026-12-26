@@ -28,9 +28,14 @@ the default is 3.
 Run the focused integration tests from the project root:
 
 ```bash
-cd backend
-../.venv/bin/python -m unittest test_occasion_rules
+cd backend && ../.venv/bin/python -m unittest -v test_occasion_rules
 ```
+
+## 2b. Image source mode (Local vs Supabase CDN)
+
+- `IMAGE_SOURCE=auto` (default): serves local `backend/images/{id}.jpg` when present, otherwise uses `SUPABASE_IMAGE_BASE_URL`.
+- `IMAGE_SOURCE=supabase`: forces Supabase public CDN URLs for every product (ideal for deployed APIs / Android APKs).
+- `IMAGE_SOURCE=local`: forces local FastAPI `/api/image/{id}` URLs (ideal for offline demos).
 
 ## 3. Product photos (GitHub assets + optional Supabase CDN)
 
@@ -45,7 +50,7 @@ All **5,813 HD catalogue images** (`360 × 480` JPEGs) are tracked in `backend/i
   ```
 - Make the `vibefit-images` bucket public so browsers can load the CDN URLs.
 - **Upload / resume images to Supabase:** `python3 backend/upload_to_supabase.py`. The uploader reads the key from `.env` and records progress in an ignored checkpoint file.
-- **Local image serving:** If `SUPABASE_IMAGE_BASE_URL` is omitted from `.env`, FastAPI serves images from `backend/images/` via `/api/image/{id}`.
+- **Local vs Supabase image serving:** Set `IMAGE_SOURCE=supabase` to force Supabase public CDN URLs, `IMAGE_SOURCE=local` to force FastAPI `/api/image/{id}`, or `IMAGE_SOURCE=auto` (default) to use local files when present and fall back to Supabase.
 
 To regenerate the images later, run all cells in [VibeFit_Upgrade_HD_Images.ipynb](VibeFit_Upgrade_HD_Images.ipynb) in Google Colab and upload `backend/vibefit_bundle/data/catalogue_processed.csv` when asked. The notebook checks the catalogue IDs, uses the full Kaggle dataset when the CDN index is unavailable, and only downloads an archive after all images pass validation.
 

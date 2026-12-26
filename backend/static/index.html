@@ -458,9 +458,45 @@ function showHome() {
   document.getElementById("backBtn").classList.add("hidden");
 }
 
+function extractPromptBudget(q) {
+  const c = q.toLowerCase().replace(/,/g, "");
+  const m = c.match(/(?:under|below|within|budget|around|rs\.?|inr|₹)\s*(\d+(?:\.\d+)?)\s*(k)?/);
+  if (m) {
+    let v = parseFloat(m[1]);
+    if (m[2] === "k") v *= 1000;
+    else if (v < 100) return null;
+    return Math.min(50000, Math.max(500, Math.round(v)));
+  }
+  const m2 = c.match(/\b(\d+(?:\.\d+)?)\s*k\b/);
+  if (m2) return Math.min(50000, Math.max(500, Math.round(parseFloat(m2[1]) * 1000)));
+  return null;
+}
+
+function extractOutfitCount(q) {
+  const m = q.toLowerCase().match(/\b(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:different\s+)?(?:out\s*fits?|looks?)\b/);
+  if (!m) return 3;
+  const words = {one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
+  const n = /^\d+$/.test(m[1]) ? parseInt(m[1], 10) : words[m[1]];
+  if (n < 1 || n > 5) throw new Error("Request between 1 and 5 outfits.");
+  return n;
+}
+
 async function generateBoards() {
   const q = document.getElementById("queryInput").value.trim();
   if (!q) return showToast("Please type what outfit you need!");
+  let nOutfits = 3;
+  try {
+    nOutfits = extractOutfitCount(q);
+  } catch (e) {
+    return showToast(e.message);
+  }
+  const promptBudget = extractPromptBudget(q);
+  const effectiveBudget = promptBudget || state.budget;
+  if (promptBudget && promptBudget >= 1000 && promptBudget <= 15000) {
+    state.budget = promptBudget;
+    document.getElementById("budgetSlider").value = String(promptBudget);
+    updateBudget(promptBudget);
+  }
   const btn = document.getElementById("genBtn");
   btn.disabled = true; btn.textContent = "Styling Outfits…";
   try {
@@ -470,9 +506,9 @@ async function generateBoards() {
       body: JSON.stringify({
         query: q,
         gender: state.gender,
-        budget_inr: state.budget,
+        budget_inr: effectiveBudget,
         preferred_color: state.color,
-        n_outfits: 3,
+        n_outfits: nOutfits,
       }),
     });
     if (!res.ok) throw new Error(await res.text());
@@ -629,6 +665,7 @@ async function openSwap(slot, currentId) {
         slot_to_swap: slot,
         item_id_to_swap: currentId,
         exclude_ids: [currentId],
+        excluded_colors: intent.excluded_colors || [],
         top_k: 5,
       }),
     });

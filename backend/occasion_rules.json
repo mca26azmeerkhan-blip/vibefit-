@@ -89,9 +89,37 @@
     "western": true
   },
   "barbecue": {
-    "words": ["barbecue", "bbq", "cookout"],
+    "words": ["barbecue", "bbq", "cookout", "picnic"],
     "occasion": "casual",
     "formality": 2,
     "casual": true
+  },
+  "dinner": {
+    "words": ["dinner"],
+    "occasion": "date_night",
+    "formality": 3,
+    "templates": {
+      "Men": [
+        [["top", ["Shirts"]], ["bottom", ["Trousers", "Jeans"]], ["footwear", ["Formal Shoes", "Casual Shoes"]]]
+      ],
+      "Women": [
+        [["onepiece", ["Dresses"]], ["footwear", ["Heels", "Flats"]]],
+        [["top", ["Tops", "Shirts"]], ["bottom", ["Trousers", "Jeans", "Skirts"]], ["footwear", ["Heels", "Flats"]]]
+      ]
+    }
+  },
+  "sangeet": {
+    "words": ["sangeet", "reception"],
+    "occasion": "ethnic",
+    "formality": 4
+  },
+  "navratri": {
+    "words": ["navratri", "garba", "dandiya"],
+    "occasion": "ethnic",
+    "formality": 4,
+    "colors": ["Red", "Yellow", "Green", "Pink", "Orange", "Blue", "Purple", "Maroon", "Mustard", "Magenta"],
+    "support_colors": ["Red", "Yellow", "Green", "Pink", "Orange", "Blue", "Purple", "Maroon", "Mustard", "Magenta", "White", "Cream", "Beige"],
+    "footwear_colors": ["Black", "Brown", "Tan", "Beige", "Gold", "Red", "White"],
+    "footwear_types": ["Flats", "Sandals", "Heels"]
   }
 }

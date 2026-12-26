@@ -78,6 +78,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
         slotToSwap: item.slot,
         itemIdToSwap: item.id,
         excludeIds: [item.id],
+        excludedColors: widget.response.intent.excludedColors,
       );
       if (!mounted) return;
       setState(() => _swapping = false);
