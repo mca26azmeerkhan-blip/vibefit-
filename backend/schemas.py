@@ -1,13 +1,13 @@
 from typing import List, Literal, Optional
 
 from pydantic import BaseModel, Field, field_validator
+from trends import TrendFeed
 
 
 Gender = Literal["Men", "Women"]
 ProductGender = Literal["Men", "Women", "Unisex"]
 Slot = Literal["top", "bottom", "footwear", "accessory", "onepiece", "outerwear"]
 Usage = Literal["casual", "ethnic", "formal", "party", "smart_casual", "sports"]
-Platform = Literal["Myntra", "Flipkart", "Amazon"]
 Occasion = Literal["casual", "date_night", "ethnic", "formal", "party", "smart_casual", "sports"]
 Venue = Literal[
     "general", "beach", "hotel", "rooftop", "office", "temple", "gym",
@@ -41,6 +41,7 @@ class SwapRequest(BaseModel):
     venue: Venue = Field("general", example="hotel")
     formality_target: int = Field(4, ge=1, le=5)
     budget_inr: int = Field(4000, ge=500, le=50000)
+    style_vibe: Optional[StyleVibe] = None
     allowed_usages: List[Usage] = Field(
         default_factory=lambda: ["party", "smart_casual", "formal"],
         min_length=1,
@@ -73,11 +74,14 @@ class ProductCard(BaseModel):
     usage: Usage
     formality: int = Field(ge=1, le=5)
     season: str
-    platform: Platform
+    platform: str
     price_inr: int = Field(ge=0)
     buy_url: str
     image_url: str
     item_only_note: Optional[str] = None
+    is_new: bool = False
+    style_tags: List[str] = Field(default_factory=list)
+    source_checked_at: Optional[str] = None
 
 
 class MoodBoardOutfit(BaseModel):
@@ -86,8 +90,9 @@ class MoodBoardOutfit(BaseModel):
     match_score: float = Field(ge=0, le=100)
     total_inr: int = Field(ge=0)
     within_budget: bool
-    platforms_used: List[Platform]
+    platforms_used: List[str]
     items: List[ProductCard] = Field(min_length=2, max_length=5)
+    styling_tip: str = ""
 
 
 class ParsedIntent(BaseModel):
@@ -107,7 +112,7 @@ class RecommendResponse(BaseModel):
     intent: ParsedIntent
     outfits: List[MoodBoardOutfit] = Field(min_length=1, max_length=5)
     using_trained_models: bool
-    price_note: str = "Estimated sample INR prices for academic prototype; Buy links open live platform search."
+    price_note: str = "Prices are from the current product collection. Check the linked store page before purchase."
 
 
 class SwapCandidate(BaseModel):
@@ -124,3 +129,33 @@ class SwapResponse(BaseModel):
     locked_item_ids: List[int]
     remaining_budget_inr: int = Field(ge=0)
     candidates: List[SwapCandidate]
+
+
+class OutfitFeedbackRequest(BaseModel):
+    """Optional anonymous look feedback; raw prompts and account data are omitted."""
+    satisfied: bool
+    gender: Gender
+    occasion: Occasion
+    venue: Venue
+    style_vibe: StyleVibe
+    preferred_color: Optional[str] = Field(None, max_length=40)
+    excluded_colors: List[str] = Field(default_factory=list, max_length=12)
+    budget_inr: int = Field(ge=500, le=50000)
+    style_score: float = Field(ge=0, le=100)
+    outfit_item_ids: List[int] = Field(..., min_length=2, max_length=5)
+
+    @field_validator("outfit_item_ids")
+    @classmethod
+    def feedback_ids_must_be_unique(cls, value: List[int]) -> List[int]:
+        if len(value) != len(set(value)):
+            raise ValueError("outfit_item_ids must not contain duplicates")
+        return value
+
+
+class OutfitFeedbackResponse(BaseModel):
+    status: Literal["saved"] = "saved"
+    feedback_id: str
+
+
+class TrendsResponse(TrendFeed):
+    pass

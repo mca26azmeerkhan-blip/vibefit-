@@ -109,6 +109,18 @@ class ApiService {
     }
   }
 
+  Future<TrendFeed> loadTrends() async {
+    final response = await http
+        .get(_endpoint('/api/trends'))
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw Exception('Trending styles could not load: ${_errorMessage(response)}');
+    }
+    return TrendFeed.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
   Future<RecommendResponse> recommend({
     required String query,
     required String gender,
@@ -157,6 +169,7 @@ class ApiService {
             'venue': intent.venue,
             'formality_target': intent.formalityTarget,
             'budget_inr': intent.budgetInr,
+            'style_vibe': intent.styleVibe,
             'allowed_usages': intent.allowedUsages,
             'outfit_item_ids': outfit.items.map((e) => e.id).toList(),
             'slot_to_swap': slotToSwap,
@@ -174,5 +187,33 @@ class ApiService {
     return (data['candidates'] as List)
         .map((e) => SwapCandidate.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<void> submitLookFeedback({
+    required ParsedIntent intent,
+    required MoodBoardOutfit outfit,
+    required bool satisfied,
+  }) async {
+    final response = await http
+        .post(
+          _endpoint('/api/feedback'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'satisfied': satisfied,
+            'gender': intent.gender,
+            'occasion': intent.occasion,
+            'venue': intent.venue,
+            'style_vibe': intent.styleVibe,
+            'preferred_color': intent.preferredColor,
+            'excluded_colors': intent.excludedColors,
+            'budget_inr': intent.budgetInr,
+            'style_score': outfit.matchScore,
+            'outfit_item_ids': outfit.items.map((item) => item.id).toList(),
+          }),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (response.statusCode != 200) {
+      throw Exception('Feedback could not be saved: ${_errorMessage(response)}');
+    }
   }
 }

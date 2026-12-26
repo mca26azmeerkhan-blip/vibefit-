@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:vibefit_app/main.dart';
+import 'package:vibefit_app/models/vibefit_models.dart';
 import 'package:vibefit_app/services/api_service.dart';
 
 void main() {
@@ -67,5 +68,49 @@ void main() {
     expect(ApiService.requestedBudgetInr('date night below 3.5k'), 3500);
     expect(ApiService.requestedBudgetInr('formal look ₹4,500'), 4500);
     expect(ApiService.requestedBudgetInr('Holi outfit'), isNull);
+  });
+
+  test('trend feed parses update date, audience, and store search links', () {
+    final feed = TrendFeed.fromJson({
+      'last_updated': '2026-12-27',
+      'trends': [
+        {
+          'id': 'retro-sport',
+          'name': 'Retro Sport Mix',
+          'gender': 'All',
+          'search_words': ['retro sports jersey relaxed jeans'],
+          'occasion': 'college',
+          'date_added': '2026-12-27',
+          'source_name': 'Editorial report',
+          'source_url': 'https://example.com/trends',
+          'store_links': {
+            'Amazon': 'https://www.amazon.in/s?k=retro+sports+jersey',
+            'Flipkart': 'https://www.flipkart.com/search?q=retro+sports+jersey',
+            'Myntra': 'https://www.myntra.com/myntra-fashion-store?rawQuery=retro+sports+jersey',
+          },
+        },
+        {
+          'id': 'mens-uniform',
+          'name': 'Modern Uniform for Men',
+          'gender': 'Men',
+          'search_words': ['men crisp shirt relaxed trousers'],
+          'occasion': 'office',
+          'date_added': '2026-12-27',
+          'source_name': 'Editorial report',
+          'source_url': 'https://example.com/trends',
+          'store_links': {
+            'Amazon': 'https://www.amazon.in/s?k=men+crisp+shirt',
+          },
+        },
+      ],
+    });
+
+    expect(feed.lastUpdated, '2026-12-27');
+    expect(feed.forGender('Women').map((trend) => trend.id), ['retro-sport']);
+    expect(feed.forGender('Men').map((trend) => trend.id), ['retro-sport', 'mens-uniform']);
+    expect(
+      feed.trends.first.storeLinks.keys,
+      containsAll(['Amazon', 'Flipkart', 'Myntra']),
+    );
   });
 }

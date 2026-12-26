@@ -289,6 +289,25 @@ class SwapSheet extends StatelessWidget {
                       fontWeight: FontWeight.w800,
                     ),
                   ),
+                  if (item.isNew) ...[
+                    const SizedBox(height: 5),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF16804A),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'New',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     '${item.platform} • ${item.baseColor}',

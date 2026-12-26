@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../models/vibefit_models.dart';
 import '../services/api_service.dart';
 import 'mood_board_screen.dart';
 
@@ -15,6 +17,7 @@ class _HomeScreenState extends State<HomeScreen> {
     text: 'I need a dress for a date night at a hotel',
   );
   final ApiService _api = ApiService();
+  late Future<TrendFeed> _trendsFuture;
 
   String _gender = 'Women';
   double _budget = 4000;
@@ -90,7 +93,12 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    _loadSavedServerUrl();
+    _trendsFuture = _loadTrends();
+  }
+
+  Future<TrendFeed> _loadTrends() async {
+    await _loadSavedServerUrl();
+    return _api.loadTrends();
   }
 
   @override
@@ -223,9 +231,186 @@ class _HomeScreenState extends State<HomeScreen> {
       final prefs = await SharedPreferences.getInstance();
       if (!mounted) return;
       await prefs.setString('vibefit_server_url', normalized);
-      setState(() => _api.baseUrl = normalized);
+      setState(() {
+        _api.baseUrl = normalized;
+        _trendsFuture = _api.loadTrends();
+      });
     }
   }
+
+  String _displayTrendDate(String isoDate) {
+    final parsed = DateTime.parse(isoDate);
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
+  }
+
+  Future<void> _openTrendStore(String store, String link) async {
+    final opened = await launchUrl(
+      Uri.parse(link),
+      mode: LaunchMode.externalApplication,
+    );
+    if (!opened && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open $store search.')),
+      );
+    }
+  }
+
+  Widget _trendingNow() => FutureBuilder<TrendFeed>(
+        future: _trendsFuture,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Trending styles are unavailable right now.',
+                    style: TextStyle(fontSize: 12, color: Colors.black54),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => setState(() => _trendsFuture = _api.loadTrends()),
+                  child: const Text('Retry'),
+                ),
+              ],
+            );
+          }
+          if (!snapshot.hasData) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                'Loading trending styles…',
+                style: TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+            );
+          }
+
+          final feed = snapshot.data!;
+          final visible = feed.forGender(_gender);
+          if (visible.isEmpty) return const SizedBox.shrink();
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Trending now',
+                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  Text(
+                    'Updated ${_displayTrendDate(feed.lastUpdated)}',
+                    style: const TextStyle(fontSize: 10, color: Colors.black54),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Curated style themes. Store results open separately.',
+                style: TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                height: 250,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: visible.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 10),
+                  itemBuilder: (context, index) {
+                    final trend = visible[index];
+                    return Container(
+                      width: 272,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: const Color(0xFFEAE2D6)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            trend.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Text(
+                            '${trend.gender == 'All' ? 'Men & Women' : trend.gender} • ${trend.occasion.replaceAll('_', ' ')} • added ${_displayTrendDate(trend.dateAdded)}',
+                            style: const TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: _wine,
+                            ),
+                          ),
+                          const SizedBox(height: 7),
+                          Expanded(
+                            child: Text(
+                              trend.searchWords.join(' · '),
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                height: 1.3,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ),
+                          TextButton.icon(
+                            onPressed: () =>
+                                _openTrendStore('source', trend.sourceUrl),
+                            style: TextButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              minimumSize: const Size(0, 26),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            icon: const Icon(Icons.open_in_new, size: 11),
+                            label: SizedBox(
+                              width: 180,
+                              child: Text(
+                                trend.sourceName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 9),
+                              ),
+                            ),
+                          ),
+                          Wrap(
+                            spacing: 4,
+                            runSpacing: 2,
+                            children: trend.storeLinks.entries.map((entry) {
+                              return TextButton(
+                                onPressed: () =>
+                                    _openTrendStore(entry.key, entry.value),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                                  minimumSize: const Size(0, 30),
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: Text(entry.key, style: const TextStyle(fontSize: 10)),
+                              );
+                            }).toList(),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          );
+        },
+      );
 
   Future<void> _generate() async {
     final query = _queryCtrl.text.trim();
@@ -423,6 +608,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               setState(() => _gender = s.first),
                         ),
                       ),
+                      const SizedBox(height: 14),
+                      _trendingNow(),
                       const SizedBox(height: 14),
                       TextField(
                         controller: _queryCtrl,

@@ -26,6 +26,8 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
   late PageController _pageController;
   int _currentPage = 0;
   final Set<int> _savedBoards = {};
+  final Set<String> _submittedFeedback = {};
+  final Set<String> _sendingFeedback = {};
   bool _swapping = false;
 
   @override
@@ -112,7 +114,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
                 content: Text(
-                  'Swapped ${item.slot} to ${chosen.item.platform} • Style score ${chosen.newMatchScore.toStringAsFixed(0)}/100',
+                  'Swapped ${item.slot} to ${chosen.item.platform} • Style fit ${chosen.newMatchScore.toStringAsFixed(0)}/100',
                 ),
                 behavior: SnackBarBehavior.floating,
               ),
@@ -125,6 +127,40 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
       setState(() => _swapping = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Swap failed: $e')),
+      );
+    }
+  }
+
+  String _feedbackKey(MoodBoardOutfit outfit) {
+    final ids = outfit.items.map((item) => item.id).toList()..sort();
+    return ids.join('-');
+  }
+
+  Future<void> _sendLookFeedback(MoodBoardOutfit outfit, bool satisfied) async {
+    final key = _feedbackKey(outfit);
+    if (_submittedFeedback.contains(key) || _sendingFeedback.contains(key)) {
+      return;
+    }
+    setState(() => _sendingFeedback.add(key));
+    try {
+      await widget.api.submitLookFeedback(
+        intent: widget.response.intent,
+        outfit: outfit,
+        satisfied: satisfied,
+      );
+      if (!mounted) return;
+      setState(() {
+        _sendingFeedback.remove(key);
+        _submittedFeedback.add(key);
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Thanks. Your anonymous vote was saved.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sendingFeedback.remove(key));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not save feedback: $e')),
       );
     }
   }
@@ -224,6 +260,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   itemBuilder: (context, pageIdx) {
                     final outfit = outfits[pageIdx];
                     final isSaved = _savedBoards.contains(outfit.outfitNo);
+                    final feedbackKey = _feedbackKey(outfit);
 
                     return SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
@@ -232,6 +269,9 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                         children: [
                           // 1. UNIFIED PINTEREST COLLAGE CANVAS
                           _buildPinterestCollage(outfit, isSaved),
+                          const SizedBox(height: 12),
+
+                          _lookFeedbackPanel(outfit, feedbackKey),
                           const SizedBox(height: 12),
 
                           // Honest prop disclaimer (only when on-model apparel is present)
@@ -297,6 +337,65 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _lookFeedbackPanel(MoodBoardOutfit outfit, String key) {
+    final submitted = _submittedFeedback.contains(key);
+    final sending = _sendingFeedback.contains(key);
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFEAE2D6)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  submitted
+                      ? 'Thanks for rating this look'
+                      : 'Does this look fit your style?',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Text(
+                  'Optional anonymous vote. No name or original prompt is sent.',
+                  style: TextStyle(fontSize: 9.5, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+          if (sending)
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else if (!submitted) ...[
+            IconButton(
+              tooltip: 'Yes, this look fits my style',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _sendLookFeedback(outfit, true),
+              icon: const Icon(Icons.thumb_up_alt_outlined, size: 19),
+            ),
+            IconButton(
+              tooltip: 'No, this look does not fit my style',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => _sendLookFeedback(outfit, false),
+              icon: const Icon(Icons.thumb_down_alt_outlined, size: 19),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -375,6 +474,26 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
             ],
           ),
           const SizedBox(height: 12),
+          if (outfit.stylingTip.isNotEmpty) ...[
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: const Color(0xFFEEE6DC)),
+              ),
+              child: Text(
+                'Styling tip: ${outfit.stylingTip}',
+                style: const TextStyle(
+                  fontSize: 11,
+                  height: 1.35,
+                  color: Color(0xFF55465A),
+                ),
+              ),
+            ),
+          ],
 
           // Asymmetric Merged Pinterest Collage Layout
           if (items.length <= 3)
@@ -539,14 +658,18 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                         color: _wine,
                       ),
                     ),
-                    Text(
-                      'Style score ${outfit.matchScore.toStringAsFixed(0)}/100 • ${outfit.withinBudget ? "In Budget" : "Slightly Over"}',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: outfit.withinBudget
-                            ? const Color(0xFF138A4B)
-                            : const Color(0xFFC76B00),
+                    Tooltip(
+                      message:
+                          'Catalogue and styling compatibility score; not a probability of satisfaction.',
+                      child: Text(
+                        'Style fit ${outfit.matchScore.toStringAsFixed(0)}/100 • ${outfit.withinBudget ? "In Budget" : "Slightly Over"}',
+                        style: TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: outfit.withinBudget
+                              ? const Color(0xFF138A4B)
+                              : const Color(0xFFC76B00),
+                        ),
                       ),
                     ),
                   ],
@@ -604,6 +727,27 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                 ),
               ),
             ),
+            if (item.isNew)
+              Positioned(
+                top: 7,
+                right: 7,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF16804A),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'New',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
             // Tiny store color pill
             Positioned(
               bottom: 6,
@@ -706,6 +850,25 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                         ),
                       ),
                     ),
+                    if (item.isNew) ...[
+                      const SizedBox(width: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF16804A),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'New',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
                     const SizedBox(width: 6),
                     Text(
                       item.articleType,

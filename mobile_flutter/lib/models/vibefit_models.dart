@@ -15,6 +15,9 @@ class ProductCard {
   final String buyUrl;
   final String imageUrl;
   final String? itemOnlyNote;
+  final bool isNew;
+  final List<String> styleTags;
+  final String? sourceCheckedAt;
 
   const ProductCard({
     required this.id,
@@ -33,6 +36,9 @@ class ProductCard {
     required this.buyUrl,
     required this.imageUrl,
     this.itemOnlyNote,
+    this.isNew = false,
+    this.styleTags = const [],
+    this.sourceCheckedAt,
   });
 
   factory ProductCard.fromJson(Map<String, dynamic> j) => ProductCard(
@@ -52,6 +58,9 @@ class ProductCard {
         buyUrl: j['buy_url'] as String,
         imageUrl: j['image_url'] as String,
         itemOnlyNote: j['item_only_note'] as String?,
+        isNew: (j['is_new'] as bool?) ?? false,
+        styleTags: List<String>.from((j['style_tags'] as List?) ?? const []),
+        sourceCheckedAt: j['source_checked_at'] as String?,
       );
 }
 
@@ -104,6 +113,7 @@ class MoodBoardOutfit {
   bool withinBudget;
   List<String> platformsUsed;
   List<ProductCard> items;
+  String stylingTip;
 
   MoodBoardOutfit({
     required this.outfitNo,
@@ -113,6 +123,7 @@ class MoodBoardOutfit {
     required this.withinBudget,
     required this.platformsUsed,
     required this.items,
+    this.stylingTip = '',
   });
 
   factory MoodBoardOutfit.fromJson(Map<String, dynamic> j) => MoodBoardOutfit(
@@ -125,6 +136,7 @@ class MoodBoardOutfit {
         items: (j['items'] as List)
             .map((e) => ProductCard.fromJson(e as Map<String, dynamic>))
             .toList(),
+        stylingTip: (j['styling_tip'] as String?) ?? '',
       );
 }
 
@@ -177,4 +189,58 @@ class SwapCandidate {
         withinBudget: j['within_budget'] as bool,
         reason: j['reason'] as String,
       );
+}
+
+class TrendCard {
+  final String id;
+  final String name;
+  final String gender;
+  final List<String> searchWords;
+  final String occasion;
+  final String dateAdded;
+  final String sourceName;
+  final String sourceUrl;
+  final Map<String, String> storeLinks;
+
+  const TrendCard({
+    required this.id,
+    required this.name,
+    required this.gender,
+    required this.searchWords,
+    required this.occasion,
+    required this.dateAdded,
+    required this.sourceName,
+    required this.sourceUrl,
+    required this.storeLinks,
+  });
+
+  factory TrendCard.fromJson(Map<String, dynamic> json) => TrendCard(
+        id: json['id'] as String,
+        name: json['name'] as String,
+        gender: json['gender'] as String,
+        searchWords: List<String>.from(json['search_words'] as List),
+        occasion: json['occasion'] as String,
+        dateAdded: json['date_added'] as String,
+        sourceName: json['source_name'] as String,
+        sourceUrl: json['source_url'] as String,
+        storeLinks: Map<String, String>.from(json['store_links'] as Map),
+      );
+}
+
+class TrendFeed {
+  final String lastUpdated;
+  final List<TrendCard> trends;
+
+  const TrendFeed({required this.lastUpdated, required this.trends});
+
+  factory TrendFeed.fromJson(Map<String, dynamic> json) => TrendFeed(
+        lastUpdated: json['last_updated'] as String,
+        trends: (json['trends'] as List)
+            .map((item) => TrendCard.fromJson(item as Map<String, dynamic>))
+            .toList(),
+      );
+
+  List<TrendCard> forGender(String gender) => trends
+      .where((trend) => trend.gender == 'All' || trend.gender == gender)
+      .toList();
 }

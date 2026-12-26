@@ -96,7 +96,7 @@
    - **Strict budget discipline:** Skips optional accessory if remaining budget `< ₹299` instead of blowing past budget.
    - **Clean prop labeling:** `"Shirt only"`, `"Dress only"`, `"Kurta only"`, etc. (`item_only_note`) + honest collage prop disclaimer banner.
    - **Beach styling pass:** Generic beach prompts resolve to casual; looks prioritize shorts and lightweight tops, beach footwear, and include both a cap and sunglasses. Beach ranking favors coastal neutrals/ocean tones with a restrained warm accent, reserves enough budget for footwear plus sun gear, and filters jeans, belts, wallets, beanies, denim/long-pants mislabeled as shorts, and children's catalogue rows. Women's beach prompts default to separates unless a dress/one-piece is explicitly requested. The API, collage and item-specific swap flow support five numbered products.
-   - **Score language:** Flutter and web preview now display `Style score` rather than a match percentage, because the compatibility model's logits were overconfident on poor pairings.
+   - **Score language:** Flutter and web preview display `Style fit /100`; this ranks catalogue compatibility and styling, not a match percentage or satisfaction probability.
 4. **Pinterest Merged Mood Board Collage** built in BOTH `mobile_flutter/lib/screens/mood_board_screen.dart` AND `backend/static/index.html` with `maxWidth: 480`, warm cream `#FAF7F2` collage card, four standard pins or five beach pins, color palette dots, and compact `Shop & Swap` list.
 5. **MCA Synopsis v2** complete in `VibeFit_Synopsis_v2.md` & `VibeFit_Synopsis_v2_Printable.html` (only **Project Guide Name** left blank on cover page).
 
@@ -123,7 +123,7 @@
 
 ## 6. Pending Work — Pick Up RIGHT HERE in Codex! (Priority Order)
 1. **Optional On-Model Prop Cleanup (Future Polish):**
-   - Run `rembg` (`U2Net`) garment/subject background removal on the HD photos or swap to flat-lay/ghost-mannequin product shots so models aren't holding unincluded purses/props.
+   - Replace the 360 × 480 catalogue photos with licensed higher-resolution product shots or flat-lay/ghost-mannequin images where available. Upscaling the current files cannot restore garment detail and can invent it.
 2. **Retrain / Upgrade Small AI Models (Optional Quality Pass):**
    - Oversample `party` (137 items) and `smart_casual` (330 items) & train `MobileNetV3-Small` for 8–10 epochs to boost `usage_macro_f1` above `0.653`.
    - Fix `temple` mislabeled `Camisoles` (1 item) if it appears in testing.
@@ -145,5 +145,12 @@
 - The compatibility score is not a human preference probability. A small stylist feedback set is still needed before making claims about real-world outfit acceptance; future scoring should be measured against stylist/user pairwise choices.
 
 ## 8. Prompt, Training, and Occasion Reference
-- [MODEL_AND_OCCASION_RULES.md](MODEL_AND_OCCASION_RULES.md) documents the synthetic prompt set, three model training pipelines, all seven occasion classes, venue aliases, the eight venue profiles, generic fallbacks, current gaps, and a prioritized rule backlog.
-- Restaurant, cafe, campus, and wedding hall currently have venue aliases but no dedicated styling profile; they use generic occasion rules. A beach wedding currently resolves through the wedding-hall alias because the venue parser takes its first matching hint. The guide marks these as a next rules pass so future work can cover the full matrix consistently.
+- [MODEL_AND_OCCASION_RULES.md](MODEL_AND_OCCASION_RULES.md) documents the synthetic prompt set, all three model pipelines, seven occasion classes, venue aliases, 12 venue profiles, generic fallbacks, and the next styling/data priorities.
+- `parse_intent()` resolves multiple venue/occasion cues. The profile and `occasion_rules.json` definitions stay separate: named ceremonies such as Holi/Haldi use occasion templates, while venues such as beach, restaurant, campus, and wedding hall use the venue matrix.
+
+## 9. Style relevance and feedback update
+- Explicit streetwear/Y2K/Gen Z style wording now affects article-type selection and title-based ranking. Streetwear swaps carry the style label forward and stay within streetwear footwear types. A direct garment request such as “dress for Holi” constrains the occasion template to dresses and suitable footwear.
+- A title hygiene rule excludes the anomalous Unisex `Tantra Printed T-shirts` family and child-targeted titles; adult gender-labelled Tantra items remain eligible.
+- The app can collect an optional anonymous yes/no look vote. Feedback includes occasion/style/color/budget, style fit, and product IDs only; it does not store the raw prompt or identity. Use enough feedback and holdout evaluation before presenting a satisfaction probability.
+- The 5,813-item catalogue is historical (product years 2009–2018, mostly 2011–2012). Current trend coverage, live price, stock, and size availability require a newer licensed product feed.
+- `backend/trends.json` powers the text-only Trending now section in web and Flutter. It stores curated style themes, source references, audience, search words, occasion, and dates; the backend builds store search links without fetching products, prices, stock, or images.

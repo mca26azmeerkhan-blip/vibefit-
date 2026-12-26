@@ -1,6 +1,7 @@
 # Python / backend environments & caches
 .venv/
 backend/.venv/
+backend/data/*.sqlite3
 __pycache__/
 *.py[cod]
 *$py.class

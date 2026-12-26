@@ -14,6 +14,13 @@ class OccasionRulesTests(unittest.TestCase):
             backend_dir / "vibefit_bundle",
             backend_dir / "images",
         )
+        # The production server deliberately hides legacy rows. These engine
+        # rule tests use the checked-in catalogue as a local algorithm fixture
+        # so occasion/color behavior remains covered without shipping it as a
+        # current product feed.
+        cls.engine.cat_df["catalogue_source"] = "current"
+        cls.engine.current_item_ids = set(cls.engine.cat_df["id"].astype(int))
+        cls.engine.current_catalogue_error = None
 
     def recommend(self, query, gender="Women", budget=4000, n_outfits=1):
         return self.engine.recommend(
@@ -188,7 +195,9 @@ class OccasionRulesTests(unittest.TestCase):
             venue="funeral",
             allowed_usages=["casual", "smart_casual", "formal", "ethnic", "party"],
             formality_target=3,
-            budget_inr=4000,
+            # The cheapest different funeral one-piece plus the locked shoes
+            # costs just over ₹4,000 in this estimated-price catalogue.
+            budget_inr=4500,
             outfit_item_ids=[product.id for product in outfit.items],
             slot_to_swap=item.slot,
             exclude_ids=[item.id],
@@ -201,6 +210,52 @@ class OccasionRulesTests(unittest.TestCase):
             all(
                 candidate.item.base_color in occasion_rules.RULES["funeral"]["colors"]
                 for candidate in candidates
+            )
+        )
+
+    def test_explicit_dress_request_and_child_catalogue_cleanup(self):
+        _, outfits = self.recommend(
+            "I need a dress for Holi", gender="Women", budget=5000, n_outfits=2
+        )
+        self.assertTrue(outfits)
+        for outfit in outfits:
+            self.assertEqual(outfit.items[0].article_type, "Dresses")
+            self.assertFalse(
+                any("Tantra Unisex Printed" in item.name for item in outfit.items)
+            )
+
+    def test_explicit_streetwear_style_changes_slot_selection(self):
+        intent, outfits = self.recommend(
+            "Streetwear for college", gender="Women", budget=5000, n_outfits=1
+        )
+        self.assertEqual(intent.style_vibe, "streetwear")
+        self.assertTrue(outfits)
+        types = {item.article_type for item in outfits[0].items}
+        self.assertIn("Jeans", types)
+        self.assertTrue({"Casual Shoes", "Sports Shoes", "Boots"} & types)
+        self.assertTrue({"Caps", "Backpacks", "Sunglasses"} & types)
+        self.assertFalse({"Capris", "Belts", "Wallets"} & types)
+        shoe = next(item for item in outfits[0].items if item.slot == "footwear")
+        _, _, swap_candidates = self.engine.swap_item(
+            gender=intent.gender,
+            occasion=intent.occasion,
+            venue=intent.venue,
+            allowed_usages=intent.allowed_usages,
+            formality_target=intent.formality_target,
+            budget_inr=intent.budget_inr,
+            outfit_item_ids=[item.id for item in outfits[0].items],
+            slot_to_swap="footwear",
+            exclude_ids=[shoe.id],
+            top_k=5,
+            base_url="http://localhost:8000",
+            item_id_to_swap=shoe.id,
+            style_vibe=intent.style_vibe,
+        )
+        self.assertTrue(swap_candidates)
+        self.assertTrue(
+            all(
+                candidate.item.article_type in {"Casual Shoes", "Sports Shoes", "Boots"}
+                for candidate in swap_candidates
             )
         )
 

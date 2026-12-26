@@ -1,0 +1,65 @@
+{
+  "last_updated": "2026-12-27",
+  "trends": [
+    {
+      "id": "modern-uniform",
+      "name": "Modern Uniform: Boxy Staples",
+      "gender": "All",
+      "search_words": ["boxy knit crisp button-down relaxed trousers"],
+      "occasion": "office",
+      "date_added": "2026-12-27",
+      "source_name": "Depop 2026 Trends Report",
+      "source_url": "https://news.depop.com/depop-unveils-2026-fashion-trends-report-the-edited-self/"
+    },
+    {
+      "id": "neo-nostalgia",
+      "name": "Neo Nostalgia: 90s and Y2K Mix",
+      "gender": "All",
+      "search_words": ["90s Y2K layered graphic tee baggy jeans"],
+      "occasion": "college",
+      "date_added": "2026-12-27",
+      "source_name": "Depop 2026 Trends Report",
+      "source_url": "https://news.depop.com/depop-unveils-2026-fashion-trends-report-the-edited-self/"
+    },
+    {
+      "id": "romanticized-sports",
+      "name": "Romanticized Sportswear",
+      "gender": "All",
+      "search_words": ["vintage sports jersey tennis whites tailored outfit sneakers"],
+      "occasion": "sports",
+      "date_added": "2026-12-27",
+      "source_name": "Depop 2026 Trends Report",
+      "source_url": "https://news.depop.com/depop-unveils-2026-fashion-trends-report-the-edited-self/"
+    },
+    {
+      "id": "relaxed-volume",
+      "name": "Relaxed Volume: Wide-Leg Fits",
+      "gender": "All",
+      "search_words": ["oversized t-shirt wide-leg jeans relaxed cargo"],
+      "occasion": "college",
+      "date_added": "2026-12-27",
+      "source_name": "Myntra and Kantar 2026 India fashion report, via Hindustan Times",
+      "source_url": "https://www.hindustantimes.com/cities/mumbai-news/oversized-silhouettes-indo-western-fusion-rule-indian-fashion-in-2026-101797529684374.html"
+    },
+    {
+      "id": "indo-western-remix",
+      "name": "Indo-Western Remix",
+      "gender": "Women",
+      "search_words": ["short kurti jeans Indo-Western co-ord"],
+      "occasion": "ethnic",
+      "date_added": "2026-12-27",
+      "source_name": "Myntra and Kantar 2026 India fashion report, via Hindustan Times",
+      "source_url": "https://www.hindustantimes.com/cities/mumbai-news/oversized-silhouettes-indo-western-fusion-rule-indian-fashion-in-2026-101797529684374.html"
+    },
+    {
+      "id": "expressive-craft",
+      "name": "Expressive Craft and Texture",
+      "gender": "All",
+      "search_words": ["textured Indian occasion wear metallic accents statement accessories"],
+      "occasion": "party",
+      "date_added": "2026-12-27",
+      "source_name": "Robb Report India: designers reflect on 2026 fashion",
+      "source_url": "https://www.robbreportindia.com/style/fashion-and-beauty/indian-fashion-in-2026-designers-on-the-trends-that-defined-the-year"
+    }
+  ]
+}

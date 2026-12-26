@@ -1,6 +1,10 @@
 import io
+import json
 import os
+import sqlite3
+from datetime import datetime, timezone
 from pathlib import Path
+from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -8,7 +12,16 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 
 from engine import COLOR_RGB, VibeFitEngine
-from schemas import RecommendRequest, RecommendResponse, SwapRequest, SwapResponse
+from schemas import (
+    OutfitFeedbackRequest,
+    OutfitFeedbackResponse,
+    RecommendRequest,
+    RecommendResponse,
+    SwapRequest,
+    SwapResponse,
+    TrendsResponse,
+)
+from trends import load_trend_feed
 
 ROOT = Path(__file__).resolve().parent
 ENV_FILE = ROOT.parent / ".env"
@@ -22,6 +35,7 @@ if ENV_FILE.exists():
 BUNDLE_DIR = ROOT / "vibefit_bundle"
 IMAGES_DIR = ROOT / "images"
 STATIC_DIR = ROOT / "static"
+TRENDS_FILE = ROOT / "trends.json"
 IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 STATIC_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -42,6 +56,39 @@ app.add_middleware(
 )
 
 engine = VibeFitEngine(BUNDLE_DIR, IMAGES_DIR)
+FEEDBACK_DB = Path(
+    os.environ.get(
+        "VIBEFIT_FEEDBACK_DB",
+        str(ROOT / "data" / "outfit_feedback.sqlite3"),
+    )
+)
+FEEDBACK_DB.parent.mkdir(parents=True, exist_ok=True)
+with sqlite3.connect(FEEDBACK_DB) as _feedback_conn:
+    _feedback_conn.execute(
+        """CREATE TABLE IF NOT EXISTS look_feedback (
+            feedback_id TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            satisfied INTEGER NOT NULL,
+            gender TEXT NOT NULL,
+            occasion TEXT NOT NULL,
+            venue TEXT NOT NULL,
+            style_vibe TEXT NOT NULL,
+            preferred_color TEXT,
+            excluded_colors TEXT NOT NULL DEFAULT '[]',
+            budget_inr INTEGER NOT NULL,
+            style_score REAL NOT NULL,
+            outfit_item_ids TEXT NOT NULL
+        )"""
+    )
+    _feedback_columns = {
+        row[1] for row in _feedback_conn.execute("PRAGMA table_info(look_feedback)")
+    }
+    if "preferred_color" not in _feedback_columns:
+        _feedback_conn.execute("ALTER TABLE look_feedback ADD COLUMN preferred_color TEXT")
+    if "excluded_colors" not in _feedback_columns:
+        _feedback_conn.execute(
+            "ALTER TABLE look_feedback ADD COLUMN excluded_colors TEXT NOT NULL DEFAULT '[]'"
+        )
 
 
 @app.get("/", include_in_schema=False)
@@ -54,10 +101,14 @@ def mobile_preview():
 
 @app.get("/health")
 def health():
+    current_count = int(len(engine.current_item_ids))
     return {
         "status": "ok",
         "using_trained_models": engine.using_trained_models,
         "catalogue_items": int(len(engine.cat_df)),
+        "current_collection_items": current_count,
+        "current_collection_ready": current_count > 0 and engine.current_catalogue_error is None,
+        "current_collection_error": bool(engine.current_catalogue_error),
         "images_available_locally": len(list(IMAGES_DIR.glob("*.jpg"))),
         "models_loaded": {
             "nlp_intent_parser": engine.nlp_bundle is not None,
@@ -67,8 +118,39 @@ def health():
     }
 
 
+@app.get("/api/catalogue/types")
+def catalogue_types():
+    """Return the exact product type labels accepted by the current importer."""
+    by_slot = {}
+    for slot, group in engine.cat_df.groupby("slot", dropna=True):
+        by_slot[str(slot)] = sorted(
+            str(value) for value in group["articleType"].dropna().unique()
+        )
+    return {"types_by_slot": by_slot}
+
+
+@app.get("/api/trends", response_model=TrendsResponse)
+def get_trends():
+    """Return the validated local editorial feed and store search URLs."""
+    try:
+        feed = load_trend_feed(TRENDS_FILE)
+        return TrendsResponse.model_validate(feed.model_dump())
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=500, detail="Trend feed is invalid or unavailable.") from exc
+
+
 @app.post("/api/recommend", response_model=RecommendResponse)
 def recommend(req: RecommendRequest, request: Request):
+    if engine.current_catalogue_error:
+        raise HTTPException(
+            status_code=503,
+            detail="The current product collection has a broken catalogue/embedding snapshot. Re-import the collection before generating looks.",
+        )
+    if not engine.current_item_ids:
+        raise HTTPException(
+            status_code=503,
+            detail="The current product collection is empty. Add real product rows and their images under backend/new_products, then run the importer.",
+        )
     base_url = str(request.base_url).rstrip("/")
     intent, outfits = engine.recommend(
         query=req.query,
@@ -82,9 +164,7 @@ def recommend(req: RecommendRequest, request: Request):
         raise HTTPException(
             status_code=404,
             detail=(
-                "I couldn't find a suitable look. Specify the occasion (for example "
-                "office, wedding, date, or funeral), or try a higher budget or "
-                "different colour."
+                "No current products match that request and budget. Try another occasion, colour, or budget, or add matching products to the current collection."
             ),
         )
     return RecommendResponse(
@@ -104,6 +184,7 @@ def swap(req: SwapRequest, request: Request):
         allowed_usages=req.allowed_usages,
         formality_target=req.formality_target,
         budget_inr=req.budget_inr,
+        style_vibe=req.style_vibe,
         outfit_item_ids=req.outfit_item_ids,
         slot_to_swap=req.slot_to_swap,
         exclude_ids=req.exclude_ids,
@@ -118,6 +199,35 @@ def swap(req: SwapRequest, request: Request):
         remaining_budget_inr=rem_budget,
         candidates=candidates,
     )
+
+
+@app.post("/api/feedback", response_model=OutfitFeedbackResponse)
+def outfit_feedback(req: OutfitFeedbackRequest):
+    """Store an optional anonymous yes/no look rating for future calibration."""
+    feedback_id = str(uuid4())
+    with sqlite3.connect(FEEDBACK_DB, timeout=10) as conn:
+        conn.execute(
+            """INSERT INTO look_feedback (
+                feedback_id, created_at, satisfied, gender, occasion, venue,
+                style_vibe, preferred_color, excluded_colors, budget_inr,
+                style_score, outfit_item_ids
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                feedback_id,
+                datetime.now(timezone.utc).isoformat(),
+                int(req.satisfied),
+                req.gender,
+                req.occasion,
+                req.venue,
+                req.style_vibe,
+                req.preferred_color,
+                json.dumps(req.excluded_colors),
+                req.budget_inr,
+                req.style_score,
+                json.dumps(req.outfit_item_ids),
+            ),
+        )
+    return OutfitFeedbackResponse(feedback_id=feedback_id)
 
 
 @app.get("/api/image/{item_id}")

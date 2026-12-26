@@ -19,6 +19,8 @@ The live app processes it in this order:
 
 The natural-language parser is a small TF-IDF plus Logistic Regression bundle, not a general-purpose chat model. The app does not send the prompt to an LLM.
 
+Clear style words such as `streetwear`, `Y2K`, `oversized`, `Gen Z`, `old money`, and `minimalist` can override the broad model style label. An explicit streetwear brief also narrows candidate article types toward graphic tees or shirts, jeans or relaxed bottoms, sneakers, and a small set of useful accessories. Product-title cues are weak evidence only; the catalogue has no reliable fit or fabric labels and cannot promise current trend accuracy.
+
 ## 2. How the three models were trained
 
 Training code is in [VibeFit_Colab_Train_All_Models.ipynb](VibeFit_Colab_Train_All_Models.ipynb). The exported weights and catalogue are under `backend/vibefit_bundle/`.
@@ -52,7 +54,7 @@ Occasion phrase families in the notebook include:
 - A pretrained MobileNetV3-Small is fine-tuned for five epochs. Input images are resized to 160 × 160 for training; training applies horizontal flips and mild color/contrast changes.
 - Three heads predict slot, usage, and gender. A 128-dimensional normalized visual embedding is also exported for each catalogue item.
 - The 15% validation split is random and stratified by slot. The labels largely come from catalogue metadata and notebook rules, so the reported scores measure prediction of those labels rather than a human stylist's judgment.
-- The high-resolution 360 × 480 files served in the app are display assets. They are not the 160 × 160 training inputs, and replacing them does not retrain this model.
+- The 360 × 480 JPEGs served in the app are real catalogue display assets, not high-resolution photos. They are not the 160 × 160 training inputs. Replacing them with licensed larger originals may improve display quality but does not retrain this model; super-resolution can invent garment details.
 
 ### Model 3 — pair compatibility and FITB swaps
 
@@ -60,7 +62,7 @@ Occasion phrase families in the notebook include:
 - Pair features include visual-embedding cosine similarity, HSV color harmony, formality difference, usage agreement, neutral-color flags, busy-pattern clash, season agreement, a sports/formal clash flag, and one-hot slot-pair indicators.
 - The Compatibility MLP has two hidden layers (96 and 48 units) and is trained with binary cross-entropy for 12 epochs. FITB checks choose one heuristic-positive option against three heuristic-negative options.
 - The 80/20 pair split is random. Products can appear in many generated pairs, so related pairs can exist in both splits. The reported accuracy, F1, ROC-AUC, and FITB result measure imitation of the pair-generation heuristic; they are not proof of real-world outfit acceptance.
-- The live backend softens the model logits and adds explicit stylist rules. Its displayed `Style score /100` is a ranking score, not a calibrated probability.
+- The live backend softens the model logits and adds explicit stylist rules. The displayed style-fit score combines pair compatibility with a small style-to-product-type/title prior. It is a ranking score, not a calibrated probability of satisfaction.
 - Beach boards have two accessory items. Because the trained Compatibility MLP has no `accessory/accessory` slot-pair one-hot category, `score_pair_batch()` explicitly bypasses the out-of-distribution MLP logit for `accessory + accessory` pairs and scores them with calibrated color harmony, visual embedding similarity, season compatibility, and a duplicate-articleType penalty.
 
 ### Catalogue facts that affect recommendations
@@ -68,6 +70,7 @@ Occasion phrase families in the notebook include:
 - Platform labels are assigned deterministically across Myntra, Flipkart, and Amazon in the notebook. Prices are estimated from slot/usage ranges with a stable item-ID seed. They are **not verified current product listings or live prices**.
 - Buy links are platform search links or generated Myntra paths. The app does not scrape live stock, size availability, or current price.
 - Product type, gender, usage, season, and color labels can be noisy. The live engine already filters known children’s names, beanies on beach looks, denim or long-pants items mislabeled as beach shorts, and selected obvious gender/type mismatches.
+- The checked catalogue's product years range from 2009 to 2018 and are concentrated in 2011–2012. It is a historical training sample, not a current Gen Z product feed. A narrow hygiene rule removes the Unisex `Tantra Printed T-shirts` family because a checked image is a cartoon tee and the cleaned title lost its kids label; adult Tantra men's and women's items remain eligible.
 
 ## 3. Occasion and venue rules currently used
 
@@ -168,8 +171,14 @@ Keep hard constraints separate from preferences. A hard rule should reject an un
 
 1. Expand real-world coverage for multi-item constraints (`no heels`, `long sleeves`, `no leather`) and weather/material metadata (linen/cotton/breathable fabrics).
 2. Build a reviewed catalogue-quality layer for age, fabric, occasion, item type, and real product/store mapping. Current prices and store assignments are estimates.
-3. Collect real feedback: per-item keep/remove, full-look rating, swap acceptance, and user reason. Keep user data only with clear consent. Train and calibrate a re-ranker on this feedback, with held-out users/prompts.
+3. Collect real feedback: per-item keep/remove, full-look rating, swap acceptance, and user reason. The app now offers an optional anonymous yes/no look vote. It stores occasion/style/color/budget, item IDs, and style fit; it does not store the raw prompt, name, or account ID. Feedback is not currently used to train a model. Train and calibrate a re-ranker after enough feedback is available, with held-out users/prompts.
 4. Add a prompt regression matrix for every occasion × venue × gender × budget band. Check hard-rule violations, missing slots, duplicates, total price, color diversity, and accepted swaps.
 5. Note: Dedicated venue profiles now cover all 12 venues (`beach`, `hotel`, `rooftop`, `office`, `temple`, `gym`, `club`, `travel`, `restaurant`, `cafe`, `campus`, `wedding_hall`), and `parse_intent()` uses multi-cue word-boundary matching to handle compound prompts such as `"beach wedding"`, `"party on a beach"`, `"brunch at a cafe"`, and `"fine-dining date at a hotel"`.
 
 The core recommendation is to keep explicit venue/occasion guardrails for safety and completeness, while using the learned model to rank choices inside those constraints. Re-train the compatibility model only after collecting human pairwise preferences; the current compatibility training labels are the rules themselves.
+
+## 6. Trending now feed
+
+`backend/trends.json` is a small, manually curated list of style themes. Update `last_updated` whenever the list changes and set each card's `date_added` when it is introduced. Keep the report/source title and link with each entry. The backend validates the feed and creates retailer search URLs from `search_words`; it does not fetch store pages or store product prices, stock, or images. Web and Flutter filter cards by gender and show the feed's last-updated date. The trend references are editorial signals, not live store rankings.
+
+For Gen Z styling, offer distinct opt-in aesthetics instead of treating a generation as one style. BCG reports that younger shoppers' discovery journeys are more product- and trend-led than brand-led. The BoF–McKinsey 2027 survey places price, durability, craftsmanship, trend, and fit among important fashion priorities ([BCG Future of Fashion](https://www.bcg.com/publications/2025/how-gen-z-gen-alpha-rewiring-fashion-industry), [State of Fashion 2027 consumer survey](https://www.mckinsey.com/~/media/mckinsey/industries/retail/our%20insights/state%20of%20fashion%202027/sof2027-pdf.pdf#page=52)). Practical app choices are streetwear/Y2K, clean/minimal, polished/preppy, sporty, bold/party, and ethnic. The current catalogue can support only a rough first pass; the strongest upgrade is a current, licensed feed with accurate product imagery, links, live prices, and size availability.
