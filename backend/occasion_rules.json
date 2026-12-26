@@ -111,7 +111,18 @@
   "sangeet": {
     "words": ["sangeet", "reception"],
     "occasion": "ethnic",
-    "formality": 4
+    "formality": 4,
+    "support_colors": ["White", "Off White", "Cream", "Beige", "Gold", "Black", "Maroon"],
+    "footwear_types": ["Heels", "Flats", "Sandals", "Formal Shoes"],
+    "templates": {
+      "Women": [
+        [["onepiece", ["Sarees", "Kurta Sets"]], ["footwear", ["Heels", "Flats"]]],
+        [["top", ["Kurtas"]], ["bottom", ["Churidar", "Salwar", "Patiala", "Leggings"]], ["footwear", ["Heels", "Flats"]]]
+      ],
+      "Men": [
+        [["top", ["Kurtas"]], ["bottom", ["Churidar", "Trousers"]], ["footwear", ["Formal Shoes", "Sandals"]]]
+      ]
+    }
   },
   "navratri": {
     "words": ["navratri", "garba", "dandiya"],

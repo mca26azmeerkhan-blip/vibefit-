@@ -271,6 +271,40 @@ class OccasionRulesTests(unittest.TestCase):
         self.assertEqual(intent_h.venue, "hotel")
         self.assertTrue(outfits_h)
 
+    def test_quality_fixes_wedding_cafe_travel_scores_and_evening_diversity(self):
+        # 1. Ethnic wedding wear: pure ethnic pieces, no belts/wallets/ties/western shirts
+        _, wed_m = self.recommend("Traditional Indian festive look for a wedding", "Men", 5000, 1)
+        self.assertTrue(wed_m)
+        self.assertFalse({"Belts", "Wallets", "Ties", "Shirts"} & {i.article_type for i in wed_m[0].items})
+
+        # 2. No leggings in cafe brunch; no shorts/wallets in travel or movie night
+        _, cafe_w = self.recommend("brunch at a cafe", "Women", 4000, 1)
+        self.assertNotIn("Leggings", {i.article_type for i in cafe_w[0].items})
+        _, trav_w = self.recommend("comfortable airport travel outfit", "Women", 4000, 1)
+        self.assertFalse({"Shorts", "Wallets"} & {i.article_type for i in trav_w[0].items})
+        _, mov_m = self.recommend("movie night hangout", "Men", 3500, 1)
+        self.assertFalse({"Shorts", "Wallets"} & {i.article_type for i in mov_m[0].items})
+
+        # 3. Calibrated scores on Men's formal & ethnic looks (no misleading 40/100)
+        for q, g, b in [
+            ("court hearing outfit", "Men", 4500),
+            ("Christian funeral", "Men", 4000),
+            ("sangeet outfit for men", "Men", 5000),
+            ("mosque prayer outfit", "Men", 4000),
+        ]:
+            _, res = self.recommend(q, g, b, 1)
+            self.assertGreaterEqual(res[0].match_score, 70.0, f"Low score for {q!r}: {res[0].match_score}")
+
+        # 4. Hotel, Restaurant, and Club don't all return the exact same Look #1
+        _, hot_w = self.recommend("I need a dress for a date night at a hotel", "Women", 4000, 1)
+        _, res_w = self.recommend("dinner at a restaurant", "Women", 4500, 1)
+        _, clu_w = self.recommend("cocktail party look", "Women", 4500, 1)
+        self.assertEqual(
+            len({hot_w[0].items[0].id, res_w[0].items[0].id, clu_w[0].items[0].id}),
+            3,
+            "Expected distinct hero items across hotel, restaurant, and club!",
+        )
+
     def test_image_source_env_switch(self):
         import os
         old_base = os.environ.get("SUPABASE_IMAGE_BASE_URL")

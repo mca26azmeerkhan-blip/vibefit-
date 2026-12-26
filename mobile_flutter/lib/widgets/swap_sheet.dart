@@ -169,13 +169,15 @@ class SwapSheet extends StatelessWidget {
                         ),
                         SizedBox(height: 10),
                         Text(
-                          'No matching alternatives found',
+                          'No matching alternatives fit the remaining budget',
+                          textAlign: TextAlign.center,
                           style: TextStyle(fontWeight: FontWeight.w800),
                         ),
-                        SizedBox(height: 4),
+                        SizedBox(height: 6),
                         Text(
-                          'Try another item or increase your budget.',
+                          'Try increasing your budget slightly for more swap options.',
                           textAlign: TextAlign.center,
+                          style: TextStyle(fontSize: 12, color: Colors.black54),
                         ),
                       ],
                     ),

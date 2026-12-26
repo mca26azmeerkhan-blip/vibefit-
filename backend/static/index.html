@@ -671,7 +671,7 @@ async function openSwap(slot, currentId) {
     });
     const data = await res.json();
     if (!data.candidates.length) {
-      document.getElementById("swapContent").innerHTML = `<p>No alternatives found in this budget.</p>`;
+      document.getElementById("swapContent").innerHTML = `<p style="padding:14px 0;">No alternatives fit the remaining budget — try increasing your budget slightly for more swap options.</p>`;
       return;
     }
     window._lastSwaps = data.candidates;

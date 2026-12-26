@@ -175,10 +175,10 @@ VENUE_PROFILES = {
     "club": {
         "formality": 4,
         "allowed_usages": ["party", "smart_casual"],
-        "preferred_colors": {"Black", "Maroon", "Burgundy", "Silver", "Gold", "Red", "Navy Blue", "Purple", "White"},
+        "preferred_colors": {"Purple", "Maroon", "Burgundy", "Red", "Silver", "Gold", "Magenta", "Navy Blue", "Black"},
         "avoid_colors": {"Beige", "Khaki"},
-        "prefer_patterns": {"solid", "textured"},
-        "avoid_types": {"Track Pants", "Tracksuits", "Flip Flops", "Sports Shoes", "Sports Sandals", "Backpacks", "Caps", "Kurtas", "Kurtis", "Sarees", "Tshirts"},
+        "prefer_patterns": {"textured", "solid"},
+        "avoid_types": {"Track Pants", "Tracksuits", "Flip Flops", "Sports Shoes", "Sports Sandals", "Backpacks", "Caps", "Kurtas", "Kurtis", "Sarees", "Tshirts", "Wallets"},
         "prefer_footwear": {"Heels", "Formal Shoes", "Casual Shoes"},
         "prefer_seasons": {"All", "Fall", "Winter", "Spring", "Summer"},
         "avoid_seasons": set(),
@@ -189,7 +189,7 @@ VENUE_PROFILES = {
         "preferred_colors": {"Black", "Grey", "Navy Blue", "Olive", "Beige", "White", "Charcoal", "Blue"},
         "avoid_colors": set(),
         "prefer_patterns": {"solid", "striped"},
-        "avoid_types": {"Heels", "Formal Shoes", "Sarees", "Lehenga Choli", "Clutches", "Suits", "Blazers"},
+        "avoid_types": {"Heels", "Formal Shoes", "Sarees", "Lehenga Choli", "Clutches", "Suits", "Blazers", "Shorts", "Wallets"},
         "prefer_footwear": {"Sports Shoes", "Casual Shoes", "Flats"},
         "prefer_seasons": {"All", "Summer", "Spring", "Fall"},
         "avoid_seasons": set(),
@@ -197,10 +197,10 @@ VENUE_PROFILES = {
     "restaurant": {
         "formality": 4,
         "allowed_usages": ["smart_casual", "party", "formal"],
-        "preferred_colors": {"Black", "Navy Blue", "Maroon", "Burgundy", "Beige", "Cream", "White", "Olive", "Teal", "Brown", "Charcoal"},
+        "preferred_colors": {"Maroon", "Burgundy", "Teal", "Olive", "Navy Blue", "Beige", "Cream", "White", "Rose", "Rust", "Brown"},
         "avoid_colors": {"Lime Green", "Magenta", "Multi"},
         "prefer_patterns": {"solid", "textured", "striped"},
-        "avoid_types": {"Tshirts", "Sweatshirts", "Track Pants", "Tracksuits", "Shorts", "Leggings", "Flip Flops", "Sports Shoes", "Sports Sandals", "Backpacks", "Caps", "Sarees", "Lehenga Choli", "Kurta Sets"},
+        "avoid_types": {"Tshirts", "Sweatshirts", "Track Pants", "Tracksuits", "Shorts", "Leggings", "Flip Flops", "Sports Shoes", "Sports Sandals", "Backpacks", "Caps", "Sarees", "Lehenga Choli", "Kurta Sets", "Wallets"},
         "prefer_footwear": {"Heels", "Formal Shoes", "Flats", "Casual Shoes"},
         "prefer_seasons": {"All", "Fall", "Winter", "Spring", "Summer"},
         "avoid_seasons": set(),
@@ -211,7 +211,7 @@ VENUE_PROFILES = {
         "preferred_colors": {"Beige", "White", "Cream", "Off White", "Olive", "Blue", "Navy Blue", "Brown", "Tan", "Pink", "Peach", "Lavender", "Khaki"},
         "avoid_colors": {"Lime Green", "Magenta"},
         "prefer_patterns": {"solid", "striped", "floral", "checked"},
-        "avoid_types": {"Track Pants", "Tracksuits", "Flip Flops", "Sports Shoes", "Sports Sandals", "Suits", "Blazers", "Sarees", "Lehenga Choli", "Formal Shoes", "Ties"},
+        "avoid_types": {"Track Pants", "Tracksuits", "Leggings", "Flip Flops", "Sports Shoes", "Sports Sandals", "Suits", "Blazers", "Sarees", "Lehenga Choli", "Formal Shoes", "Ties", "Wallets"},
         "prefer_footwear": {"Casual Shoes", "Flats", "Sandals"},
         "prefer_seasons": {"All", "Summer", "Spring", "Fall"},
         "avoid_seasons": set(),
@@ -222,7 +222,7 @@ VENUE_PROFILES = {
         "preferred_colors": {"Blue", "Navy Blue", "Black", "White", "Grey", "Olive", "Beige", "Maroon", "Green", "Pink", "Yellow", "Khaki"},
         "avoid_colors": set(),
         "prefer_patterns": {"solid", "striped", "checked", "printed"},
-        "avoid_types": {"Suits", "Blazers", "Sarees", "Lehenga Choli", "Heels", "Formal Shoes", "Clutches", "Ties", "Nehru Jackets", "Tracksuits"},
+        "avoid_types": {"Suits", "Blazers", "Sarees", "Lehenga Choli", "Heels", "Formal Shoes", "Clutches", "Ties", "Nehru Jackets", "Tracksuits", "Wallets"},
         "prefer_footwear": {"Casual Shoes", "Sports Shoes", "Flats", "Sandals"},
         "prefer_seasons": {"All", "Summer", "Spring", "Fall"},
         "avoid_seasons": set(),
@@ -233,7 +233,7 @@ VENUE_PROFILES = {
         "preferred_colors": {"Maroon", "Red", "Gold", "Cream", "Off White", "Pink", "Peach", "Mustard", "Green", "Teal", "Navy Blue", "Purple", "Magenta", "Rose", "Orange"},
         "avoid_colors": {"Grey", "Charcoal", "Lime Green"},
         "prefer_patterns": {"textured", "solid", "floral"},
-        "avoid_types": {"Track Pants", "Tracksuits", "Shorts", "Tshirts", "Sweatshirts", "Jeans", "Sports Shoes", "Sports Sandals", "Flip Flops", "Backpacks", "Caps", "Leggings"},
+        "avoid_types": {"Track Pants", "Tracksuits", "Shorts", "Tshirts", "Sweatshirts", "Jeans", "Sports Shoes", "Sports Sandals", "Flip Flops", "Backpacks", "Caps", "Leggings", "Belts", "Wallets", "Ties"},
         "prefer_footwear": {"Heels", "Flats", "Formal Shoes", "Sandals"},
         "prefer_seasons": {"All", "Fall", "Winter", "Spring", "Summer"},
         "avoid_seasons": set(),
@@ -560,6 +560,46 @@ class VibeFitEngine:
                 dup_penalty = 0.45 if cand_art == anchor_art else 0.0
                 acc_score = 0.55 * harmony + 0.20 * (0.5 + 0.5 * cos_sim) + (0.08 if same_season else 0.0) - dup_penalty
                 base[k] = float(np.clip(acc_score, 0.08, 0.92))
+
+        # Calibrate two known Kaggle metadata artifacts so genuinely classic outfits
+        # don't display misleading 40/100 scores:
+        #   1. Ethnic wear (form=4) + Sandals/Flats/Heels tagged casual (form=2)
+        #   2. Solid neutral Shirts/Trousers tagged casual (form=2) + Formal Shoes (form=5)
+        ethnic_arts = {
+            "Kurtas", "Kurtis", "Kurta Sets", "Churidar", "Salwar", "Patiala",
+            "Sarees", "Lehenga Choli", "Nehru Jackets",
+        }
+        ethnic_fw = {"Sandals", "Flats", "Heels", "Formal Shoes"}
+        formal_apparel = {"Shirts", "Trousers", "Blazers", "Suits"}
+        formal_neutrals = {"Black", "Charcoal", "Grey", "Navy Blue", "White", "Off White", "Cream", "Beige", "Brown"}
+        for k, c in enumerate(cand_indices):
+            c_art = str(self.cat_df.loc[c, "articleType"])
+            harmony, _, _, _ = self._color_harmony(anchor_idx, c)
+            cos_sim = float(np.dot(self.embs[anchor_idx], self.embs[c]))
+            # Case 1: Ethnic garment <-> traditional-compatible footwear
+            if (
+                (anchor_art in ethnic_arts and c_art in ethnic_fw and self.slot_arr[c] == "footwear")
+                or (c_art in ethnic_arts and anchor_art in ethnic_fw and anchor_slot == "footwear")
+            ):
+                calibrated = 0.62 * harmony + 0.22 * (0.5 + 0.5 * cos_sim) + 0.06
+                base[k] = max(float(base[k]), float(np.clip(calibrated, 0.55, 0.90)))
+            # Case 2: Solid neutral shirt/trouser <-> Formal Shoes
+            elif (
+                (anchor_art in formal_apparel and c_art == "Formal Shoes")
+                or (c_art in formal_apparel and anchor_art == "Formal Shoes")
+            ):
+                if (
+                    self.pattern_arr[anchor_idx] in {"solid", "striped"}
+                    and self.pattern_arr[c] in {"solid", "striped"}
+                    and str(self.color_arr[anchor_idx]) in formal_neutrals
+                    and str(self.color_arr[c]) in formal_neutrals
+                ):
+                    calibrated = 0.60 * harmony + 0.22 * (0.5 + 0.5 * cos_sim) + 0.08
+                    # Extra nudge when Black apparel matches Black formal shoes cleanly
+                    if str(self.color_arr[anchor_idx]) == "Black" and str(self.color_arr[c]) == "Black":
+                        calibrated += 0.05
+                    base[k] = max(float(base[k]), float(np.clip(calibrated, 0.58, 0.92)))
+
         bonuses = np.array([self._stylist_bonus(anchor_idx, c) for c in cand_indices], dtype=np.float32)
         return np.clip(base + bonuses, 0.05, 0.99)
 
@@ -829,6 +869,8 @@ class VibeFitEngine:
                 ]
                 if light_caps[(light_caps["slot"] == "accessory") & (light_caps["articleType"] == "Caps")].shape[0] > 0:
                     cand = light_caps
+            if venue in ("temple", "wedding_hall"):
+                cand = cand[~cand["articleType"].isin({"Belts", "Wallets", "Ties", "Shirts", "Tops"})]
             if venue not in ("temple", "wedding_hall") and occasion != "ethnic":
                 cand = cand[~cand["articleType"].isin(ethnic_types)]
             if venue in ("hotel", "rooftop", "office", "restaurant"):
@@ -860,6 +902,11 @@ class VibeFitEngine:
 
         # General western occasions
         df = df[~df["articleType"].isin(ethnic_types)]
+        if occasion == "casual":
+            # Avoid Shorts & Wallets as default casual picks (e.g., movie night in AC theater)
+            casual_clean = df[~df["articleType"].isin({"Shorts", "Wallets"})]
+            if len(casual_clean) >= 12:
+                return casual_clean
         if occasion in ("date_night", "formal", "party"):
             banned = set(athletic_types) | {"Tshirts", "Sweatshirts", "Backpacks", "Caps"}
             cand = df[~df["articleType"].isin(banned)]
@@ -1061,7 +1108,10 @@ class VibeFitEngine:
         explicit_onepiece = bool(re.search(r"\b(?:dress|sundress|one[- ]piece|swimsuit|cover[- ]?up)\b", query.lower()))
         use_onepiece = (
             intent.gender == "Women"
-            and (intent.occasion in ("date_night", "party", "ethnic") or (intent.venue == "beach" and explicit_onepiece))
+            and (
+                (intent.occasion in ("date_night", "party", "ethnic") and (intent.venue != "restaurant" or explicit_onepiece))
+                or (intent.venue == "beach" and explicit_onepiece)
+            )
             and len(sub[sub["slot"] == "onepiece"]) >= 3
         )
 
@@ -1158,8 +1208,27 @@ class VibeFitEngine:
                     elif within_slot_cap:
                         pool = within_slot_cap
                 if not picked:
-                    # Force 3 distinct hero colors across Look #1/#2/#3 & prefer rich evening tones for hotel date night!
-                    if intent.venue in ("hotel", "rooftop", "club") and intent.occasion in ("date_night", "party"):
+                    # Differentiate evening venues so hotel, restaurant, and club don't repeat the same black dress!
+                    if intent.venue == "club" and intent.occasion in ("date_night", "party"):
+                        club_colors = {"Purple", "Red", "Maroon", "Burgundy", "Magenta", "Silver", "Gold", "Orange"}
+                        club_pool = [c for c in pool if self.color_arr[c] in club_colors and self.color_arr[c] not in used_hero_colors]
+                        if not club_pool and slot_name == "onepiece":
+                            # Expand slightly beyond party-only tags if only Black dresses exist in party usage
+                            extra_club = strict_df[
+                                (strict_df["slot"] == "onepiece")
+                                & (strict_df["baseColour"].isin(club_colors))
+                                & (strict_df["price_inr"] <= cap)
+                                & (~strict_df["id"].isin(used_anchors))
+                            ].sort_values("formality", ascending=False).head(20).index.tolist()
+                            club_pool = [c for c in extra_club if self.color_arr[c] not in used_hero_colors]
+                        if club_pool:
+                            pool = club_pool
+                    elif intent.venue == "restaurant" and intent.occasion in ("date_night", "smart_casual"):
+                        rest_colors = {"Maroon", "Burgundy", "Teal", "Olive", "Navy Blue", "Beige", "Rose", "Rust"}
+                        rest_pool = [c for c in pool if self.color_arr[c] in rest_colors and self.color_arr[c] not in used_hero_colors]
+                        if rest_pool:
+                            pool = rest_pool
+                    elif intent.venue in ("hotel", "rooftop") and intent.occasion in ("date_night", "party"):
                         ev_pool = [c for c in pool if self.color_arr[c] in evening_hero_colors and self.color_arr[c] not in used_hero_colors]
                         if ev_pool:
                             pool = ev_pool
@@ -1256,6 +1325,11 @@ class VibeFitEngine:
             pool = pool[pool["baseColour"].isin(colors)]
         if "patterns" in rule and slot != "footwear":
             pool = pool[pool["pattern"].isin(rule["patterns"])]
+        # Prefer formal-tagged shirts/trousers on western formal rules (court, convocation, Christian funeral)
+        if rule.get("western") and rule.get("occasion") == "formal" and slot in {"top", "bottom"}:
+            formal_tagged = pool[pool["usage"].isin({"formal", "smart_casual"})]
+            if len(formal_tagged) >= 3:
+                pool = formal_tagged
         youth = r"(?i)\b(?:kids?|boys?|girls?|infants?|toddlers?|children|youth)\b"
         return pool[
             ~pool["productDisplayName"].fillna("").str.contains(youth, regex=True)
