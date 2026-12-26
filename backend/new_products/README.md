@@ -3,14 +3,32 @@
 This collection is separate from the legacy 2011–2016 catalogue. Put source
 images in this folder and copy `products.template.csv` to `products.csv`.
 
+For a current India-only demo collection, run from the repository root:
+
+```sh
+.venv/bin/python backend/new_products/fetch_current_india.py --preview
+.venv/bin/python backend/new_products/fetch_current_india.py
+```
+
+The fetcher reads publicly exposed `products.json` feeds for the Indian stores
+listed in the script. It keeps 2026 products with an available variant, an INR
+price, a product page, a source photo, and readable colour metadata. The target
+split is 80 tops, 60 bottoms, 40 one-piece items, 60 footwear items, and 60
+accessories. It saves one local, resized product photo per row and retains the
+product page, original image URL, feed publication date, chosen variant, and
+gender signal in `products.csv`. Use `--replace` to regenerate an existing
+local `products.csv`.
+
 Each row needs a real image, product name, exact existing product type, colour,
 usage, verified INR price, product-page URL, store name, at least one style tag,
 and the date the product details were checked (`YYYY-MM-DD`). Separate style
 tags with semicolons, for example `genz;streetwear;oversized`. Optional pattern,
 fit, season, and formality fields may be added when known.
 
-Only add product images you are allowed to use. The importer does not crawl
-retailer websites and does not invent prices, product links, or image metadata.
+The fetcher and importer do not invent prices, product links, or image metadata.
+Store availability and prices can change after the recorded check date. Product
+photos are local demo copies; the product page and original photo URL are kept
+with each row for attribution and review.
 
 From `backend/`, run `python add_products.py`. The importer validates every row,
 uses the existing trained MobileNetV3 model to generate a real 128-D embedding

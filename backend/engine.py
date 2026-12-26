@@ -133,13 +133,15 @@ def requested_types_by_slot(query: str) -> Dict[str, set[str]]:
     """Extract explicit product requests without limiting a prompt to one item."""
     text = query.lower()
     matches = [
-        (r"\b(?:sundress|dress|one[- ]piece|jumpsuit)\b", "onepiece", {"Dresses", "Jumpsuit"}),
+        (r"\b(?:sundress|dress)\b", "onepiece", {"Dresses"}),
+        (r"\bjumpsuits?\b", "onepiece", {"Jumpsuit"}),
+        (r"\b(?:one[- ]piece|swimsuit|cover[- ]?up)\b", "onepiece", {"Dresses", "Jumpsuit"}),
         (r"\b(?:saree|sari)\b", "onepiece", {"Sarees"}),
         (r"\b(?:kurta|kurti)\b", "top", {"Kurtas", "Kurtis"}),
         (r"\b(?:t[- ]?shirts?|tees?|graphic tees?)\b", "top", {"Tshirts"}),
         (r"\b(?:shirts?|button[- ]?downs?|oxford shirts?)\b", "top", {"Shirts"}),
         (r"\b(?:co[- ]?ord(?:s| set)?|matching set)\b", "onepiece", {"Dresses", "Jumpsuit", "Kurta Sets"}),
-        (r"\bshorts?\b", "bottom", {"Shorts"}),
+        (r"\bshorts\b", "bottom", {"Shorts"}),
         (r"\b(?:baggy jeans?|jeans?|denim)\b", "bottom", {"Jeans"}),
         (r"\b(?:cargo(?: pants| trousers)?|chinos?|trousers?|pleated pants?)\b", "bottom", {"Trousers"}),
         (r"\bskirts?\b", "bottom", {"Skirts"}),
@@ -1202,6 +1204,15 @@ class VibeFitEngine:
                 no_graphic = cand[~((cand["slot"].isin(["top", "onepiece"])) & (cand["pattern"].isin(["printed", "checked"])))]
                 if len(no_graphic) >= 12:
                     cand = no_graphic
+            if venue == "office":
+                work_garments = cand["slot"].isin({"top", "bottom", "onepiece"})
+                unsuitable_words = cand["productDisplayName"].fillna("").str.contains(
+                    r"(?i)\b(?:halter|crop(?:ped)?|corset|bandeau|bralette|backless|tube|"
+                    r"sequin|mini|micro|partywear|party wear)\b",
+                    regex=True,
+                )
+                party_labeled = cand["usage"].eq("party") & cand["slot"].isin({"top", "onepiece"})
+                cand = cand[~(work_garments & (unsuitable_words | party_labeled))]
             if v_prof["avoid_seasons"]:
                 seasonal = cand[~cand["season"].isin(v_prof["avoid_seasons"])]
                 if len(seasonal) >= 12:
@@ -1473,12 +1484,12 @@ class VibeFitEngine:
             return p.assign(_r=rank_score).sort_values("_r", ascending=False).head(80).index.tolist()
 
         requested_onepiece_types = requested_by_slot.get("onepiece", set())
-        explicit_onepiece = bool(re.search(r"\b(?:dress|sundress|one[- ]piece|swimsuit|cover[- ]?up)\b", query.lower()))
+        explicit_onepiece = bool(re.search(r"\b(?:dress|sundress|jumpsuit|one[- ]piece|swimsuit|cover[- ]?up)\b", query.lower()))
         use_onepiece = (
             intent.gender == "Women"
             and (
-                (intent.occasion in ("date_night", "party", "ethnic") and (intent.venue != "restaurant" or explicit_onepiece))
-                or (intent.venue == "beach" and explicit_onepiece)
+                explicit_onepiece
+                or (intent.occasion in ("date_night", "party", "ethnic") and intent.venue != "restaurant")
             )
             and (
                 len(sub[sub["slot"] == "onepiece"]) >= 3
@@ -1748,6 +1759,15 @@ class VibeFitEngine:
         frame = frame[~frame["baseColour"].isin(banned_colors)]
         options = occ_rules.templates(rule, intent.gender)
         requested_by_slot = requested_types_by_slot(intent.raw_query)
+        requested_onepiece = requested_by_slot.get("onepiece")
+        if requested_onepiece and not any(
+            slot == "onepiece" for template in options for slot, _ in template
+        ):
+            # Occasion templates usually favour separates, but an explicit
+            # request such as “a dress for Holi” must make the requested
+            # one-piece the outfit anchor instead of silently returning a top.
+            footwear_types = set(rule.get("footwear_types", ["Flats", "Sandals"]))
+            options = [[("onepiece", requested_onepiece), ("footwear", footwear_types)]]
         if requested_by_slot:
             updated_options = []
             for template in options:

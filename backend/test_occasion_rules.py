@@ -224,6 +224,20 @@ class OccasionRulesTests(unittest.TestCase):
                 any("Tantra Unisex Printed" in item.name for item in outfit.items)
             )
 
+    def test_office_recommendation_skips_revealing_or_party_garments(self):
+        _, outfits = self.recommend(
+            "minimalist office outfit", gender="Women", budget=6000, n_outfits=1
+        )
+        self.assertTrue(outfits)
+        for item in outfits[0].items:
+            if item.slot in {"top", "bottom", "onepiece"}:
+                self.assertNotRegex(
+                    item.name.lower(),
+                    r"\b(?:halter|crop(?:ped)?|corset|bandeau|bralette|backless|tube|sequin|mini|micro)\b",
+                )
+            if item.slot in {"top", "onepiece"}:
+                self.assertNotEqual(item.usage, "party")
+
     def test_explicit_streetwear_style_changes_slot_selection(self):
         intent, outfits = self.recommend(
             "Streetwear for college", gender="Women", budget=5000, n_outfits=1

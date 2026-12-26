@@ -25,6 +25,11 @@ class CurrentProductStylingTests(unittest.TestCase):
     def test_gen_z_prompt_maps_to_streetwear(self):
         self.assertEqual(explicit_style_vibe("Gen Z streetwear for college"), "streetwear")
 
+    def test_prompt_distinguishes_a_dress_from_a_jumpsuit_and_short_sleeves_from_shorts(self):
+        self.assertEqual(requested_types_by_slot("a dress for Holi"), {"onepiece": {"Dresses"}})
+        self.assertEqual(requested_types_by_slot("a jumpsuit for dinner"), {"onepiece": {"Jumpsuit"}})
+        self.assertEqual(requested_types_by_slot("short sleeve shirt for beach"), {"top": {"Shirts"}})
+
     def test_legacy_catalogue_alone_never_produces_a_current_recommendation(self):
         engine = object.__new__(VibeFitEngine)
         engine.current_catalogue_error = None
