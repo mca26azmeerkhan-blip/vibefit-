@@ -13,6 +13,7 @@ import pandas as pd
 import torch
 import torch.nn as nn
 
+import occasion_rules as occ_rules
 from schemas import MoodBoardOutfit, ParsedIntent, ProductCard, SwapCandidate
 
 # Exact color dictionary matching the Colab training notebook
@@ -308,9 +309,12 @@ def extract_budget_inr(text: str, default_budget: int = 5000) -> int:
 
 def extract_color(text: str) -> Optional[str]:
     t = text.lower()
+    excluded = occ_rules.excluded_colors(t, COLOR_KEYWORDS)
     for k in sorted(COLOR_KEYWORDS.keys(), key=len, reverse=True):
         if re.search(rf"\b{re.escape(k)}\b", t):
-            return COLOR_KEYWORDS[k]
+            color = COLOR_KEYWORDS[k]
+            if color not in excluded:
+                return color
     return None
 
 
@@ -574,7 +578,6 @@ class VibeFitEngine:
             vec = self.nlp_bundle["vectorizer"].transform([t])
             occ = str(self.nlp_bundle["models"]["occasion"].predict(vec)[0])
             style = str(self.nlp_bundle["models"]["style"].predict(vec)[0])
-            gender = str(self.nlp_bundle["models"]["gender"].predict(vec)[0])
         else:
             if any(k in t for k in ["gym", "sport", "workout", "run", "jog", "fitness"]):
                 occ, style = "sports", "sporty"
@@ -660,20 +663,36 @@ class VibeFitEngine:
                     occ = "smart_casual"
                     formality_target = max(formality_target, 3)
 
-        # BUG FIX #1: Explicit gender toggle from Android app ALWAYS wins!
+        # Explicit gender cues must be whole words so terms like "manicure" do
+        # not imply Men; the app's selected gender always takes precedence.
         if gender_override in ("Men", "Women"):
             gender = gender_override
         else:
-            if any(w in t for w in ["for women", "woman", "girl", "ladies", "saree", "kurti", "lehenga", "heels"]):
+            if any(occ_rules.has_word(t, w) for w in [
+                "women", "woman", "girl", "ladies", "female", "saree",
+                "kurti", "lehenga", "heels",
+            ]):
                 gender = "Women"
-            elif any(w in t for w in ["for men", "man", "guy", "boys", "sherwani", "mens"]):
+            elif any(occ_rules.has_word(t, w) for w in [
+                "men", "man", "guy", "boys", "male", "sherwani",
+            ]):
                 gender = "Men"
-            elif "dress" in t and "men" not in t and "gym" not in t:
+            elif occ_rules.has_word(t, "dress") and not occ_rules.has_word(t, "gym"):
                 gender = "Women"
+
+        rule_id = occ_rules.detect(query)
+        if rule_id:
+            rule = occ_rules.RULES[rule_id]
+            venue = rule_id
+            occ = rule["occasion"]
+            formality_target = rule["formality"]
+            style = "ethnic" if occ == "ethnic" else "minimal"
 
         # Venue profile overrides allowed_usages cleanly!
         v_prof = VENUE_PROFILES.get(venue)
-        if v_prof is not None:
+        if rule_id:
+            allowed_usages = ["casual", "smart_casual", "formal", "ethnic", "party"]
+        elif v_prof is not None:
             allowed_usages = list(v_prof["allowed_usages"])
             if venue == "beach" and occ == "ethnic":
                 allowed_usages.extend(["ethnic", "party"])
@@ -900,12 +919,43 @@ class VibeFitEngine:
         n_outfits: int = 3,
     ) -> Tuple[ParsedIntent, List[MoodBoardOutfit]]:
         intent = self.parse_intent(query, gender_override, budget_override, color_override)
+        query_has_occasion = (
+            occ_rules.detect(query) is not None
+            or bool(occ_rules.KNOWN.search(query))
+            or any(
+                occ_rules.has_word(query, word) for word in VENUE_HINTS
+            )
+        )
+        if not query_has_occasion:
+            return intent, []
+
         gender_df = self.cat_df[self.cat_df["gender"].isin([intent.gender, "Unisex"])].copy()
         # Clean mislabeled Kaggle Unisex rows (e.g., 1 Heel tagged Unisex!)
         if intent.gender == "Men":
             mens_exclude = {"Heels", "Sarees", "Skirts", "Dresses", "Lehenga Choli", "Clutches", "Kurtis", "Leggings", "Palazzos", "Camisoles", "Jeggings", "Bangle", "Earrings", "Jewellery Set"}
             gender_df = gender_df[~gender_df["articleType"].isin(mens_exclude)]
+
+        rule_id = occ_rules.detect(query)
+        if rule_id:
+            rule = occ_rules.RULES[rule_id]
+            intent = intent.model_copy(update={
+                "venue": rule_id,
+                "occasion": rule["occasion"],
+                "formality_target": rule["formality"],
+                "allowed_usages": ["casual", "smart_casual", "formal", "ethnic", "party"],
+            })
+            return intent, self._rule_outfits(
+                intent,
+                rule,
+                gender_df,
+                occ_rules.excluded_colors(query, COLOR_KEYWORDS),
+                base_url,
+                n_outfits,
+            )
+
         strict_df = self._filter_by_occasion_rules(gender_df, intent.occasion, intent.venue)
+        banned_colors = occ_rules.excluded_colors(query, COLOR_KEYWORDS)
+        strict_df = strict_df[~strict_df["baseColour"].isin(banned_colors)]
         sub = strict_df[strict_df["usage"].isin(intent.allowed_usages)].copy()
         beach_sun_accessories = intent.venue == "beach" and intent.occasion != "ethnic"
         # Keep strict occasion rules even when relaxing usage tag!
@@ -1158,6 +1208,97 @@ class VibeFitEngine:
             ))
         return intent, outfits
 
+    def _rule_pool(
+        self, frame: pd.DataFrame, rule: dict, slot: str, types: set[str]
+    ) -> pd.DataFrame:
+        if slot == "footwear":
+            colors = rule.get("footwear_colors")
+        elif slot == "bottom" and rule.get("support_colors"):
+            colors = rule["support_colors"]
+        else:
+            colors = rule.get("colors")
+
+        pool = frame[
+            (frame["slot"] == slot)
+            & frame["articleType"].isin(types)
+        ]
+        if colors:
+            pool = pool[pool["baseColour"].isin(colors)]
+        if "patterns" in rule and slot != "footwear":
+            pool = pool[pool["pattern"].isin(rule["patterns"])]
+        youth = r"(?i)\b(?:kids?|boys?|girls?|infants?|toddlers?|children|youth)\b"
+        return pool[
+            ~pool["productDisplayName"].fillna("").str.contains(youth, regex=True)
+        ]
+
+    def _rule_outfits(
+        self,
+        intent: ParsedIntent,
+        rule: dict,
+        frame: pd.DataFrame,
+        banned_colors: set[str],
+        base_url: str,
+        n_outfits: int,
+    ) -> List[MoodBoardOutfit]:
+        frame = frame[~frame["baseColour"].isin(banned_colors)]
+        options = occ_rules.templates(rule, intent.gender)
+        outfits: List[MoodBoardOutfit] = []
+        used: set[int] = set()
+
+        for attempt in range(n_outfits * len(options)):
+            template = options[attempt % len(options)]
+            picked: List[int] = []
+            remaining = intent.budget_inr
+
+            for position, (slot, types) in enumerate(template):
+                pool = self._rule_pool(frame, rule, slot, types)
+                reserve = sum(
+                    int(next_pool["price_inr"].min())
+                    for next_slot, next_types in template[position + 1:]
+                    if len(next_pool := self._rule_pool(
+                        frame, rule, next_slot, next_types
+                    ))
+                )
+                pool = pool[pool["price_inr"] <= remaining - reserve]
+                fresh = pool[~pool.index.isin(used)]
+                if len(fresh):
+                    pool = fresh
+                if pool.empty:
+                    break
+
+                indices = pool.index.tolist()
+                scores = np.zeros(len(indices), dtype=np.float32)
+                for selected in picked:
+                    scores += self.score_pair_batch(selected, indices)
+                preferred_color = intent.preferred_color
+                if preferred_color and preferred_color in rule.get("colors", []):
+                    scores += (
+                        pool["baseColour"].to_numpy() == preferred_color
+                    ) * 2.0
+                choice = indices[int(np.argmax(scores))]
+                picked.append(choice)
+                remaining -= int(self.cat_df.loc[choice, "price_inr"])
+
+            if len(picked) != len(template):
+                continue
+
+            used.update(picked)
+            cards = [self._row_to_card(index, base_url) for index in picked]
+            total = sum(card.price_inr for card in cards)
+            outfits.append(MoodBoardOutfit(
+                outfit_no=len(outfits) + 1,
+                title="Occasion rule pick",
+                match_score=round(self.score_outfit(picked) * 100, 1),
+                total_inr=total,
+                within_budget=total <= intent.budget_inr,
+                platforms_used=sorted({card.platform for card in cards}),
+                items=cards,
+            ))
+            if len(outfits) == n_outfits:
+                break
+
+        return outfits
+
     def _explain_swap(self, cand_idx: int, locked_indices: List[int]) -> str:
         c_col = self.color_arr[cand_idx]
         c_pat = self.pattern_arr[cand_idx]
@@ -1241,6 +1382,24 @@ class VibeFitEngine:
             alternate_type = cands_df[~cands_df["articleType"].isin(locked_accessory_types)]
             if len(alternate_type):
                 cands_df = alternate_type
+
+        rule = occ_rules.RULES.get(venue)
+        if rule:
+            rule_types: set[str] = set()
+            for template in occ_rules.templates(rule, gender):
+                for slot, types in template:
+                    if slot == slot_to_swap:
+                        rule_types.update(types)
+            cands_df = self._rule_pool(
+                self.cat_df[self.cat_df["gender"].isin([gender, "Unisex"])],
+                rule,
+                slot_to_swap,
+                rule_types,
+            )
+            cands_df = cands_df[
+                (cands_df["price_inr"] <= rem_budget)
+                & (~cands_df["id"].isin(banned))
+            ]
 
         pool = cands_df.copy()
         pool["_fd"] = (pool["formality"] - formality_target).abs()

@@ -256,7 +256,7 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() => _loading = false);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Could not get looks from the backend: $e'),
+          content: Text('Could not build a look: $e'),
           duration: const Duration(seconds: 5),
         ),
       );

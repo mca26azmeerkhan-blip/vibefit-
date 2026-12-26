@@ -13,7 +13,24 @@ The repository already has the root `.venv`; use it instead of creating a second
 
 For the complete prompt templates, model-training explanation, current occasion/venue rules, and proposed rule backlog, see [MODEL_AND_OCCASION_RULES.md](MODEL_AND_OCCASION_RULES.md).
 
-## 2. Product photos (GitHub assets + optional Supabase CDN)
+## 2. Occasion-specific styling
+
+The backend loads `backend/occasion_rules.json` at startup. Its defaults cover
+funerals (including Christian funerals), Haldi, Mehendi, Gurdwara/mosque visits,
+convocations, court appearances, and hospital visits. Barbecue/cookout requests
+use a separate casual outfit template. These are flexible styling defaults, not
+fixed cultural requirements. Edit the JSON to tune the palettes and restart
+FastAPI to load changes. Requests without a recognizable occasion return a
+message asking for one instead of guessing.
+
+Run the focused integration tests from the project root:
+
+```bash
+cd backend
+../.venv/bin/python -m unittest test_occasion_rules
+```
+
+## 3. Product photos (GitHub assets + optional Supabase CDN)
 
 All **5,813 HD catalogue images** (`360 × 480` JPEGs) are tracked in `backend/images/` and included when you clone the repository. The archive `vibefit_hd_images.zip` is not committed; it exceeds GitHub's 100 MB per-file limit.
 
@@ -39,7 +56,7 @@ unzip -o vibefit_hd_images.zip -d backend/images
 
 The image upgrade changes the photos displayed by the app. It does not retrain the vision model or regenerate its embeddings.
 
-## 3. Start the FastAPI backend
+## 4. Start the FastAPI backend
 
 ```bash
 cd "$HOME/Desktop/azmeer project "
@@ -50,7 +67,7 @@ uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 
 Open `http://localhost:8000/health` for backend status or `http://localhost:8000/docs` for the API documentation.
 
-## 4. Run the Flutter web app
+## 5. Run the Flutter web app
 
 Flutter and the web/Android project scaffolding are already present. Do not run `flutter create` again over the existing app.
 
@@ -62,7 +79,7 @@ flutter run -d chrome
 
 The web app connects to `http://localhost:8000` by default.
 
-## 5. Android setup when the SDK is installed
+## 6. Android setup when the SDK is installed
 
 Android Studio and the Android SDK are not installed yet. On this Intel Mac, install a compatible Android Studio release from the official Android developer site, then accept the SDK licenses:
 

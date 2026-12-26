@@ -79,7 +79,14 @@ def recommend(req: RecommendRequest, request: Request):
         n_outfits=req.n_outfits,
     )
     if not outfits:
-        raise HTTPException(status_code=404, detail="No matching outfits found for this request.")
+        raise HTTPException(
+            status_code=404,
+            detail=(
+                "I couldn't find a suitable look. Specify the occasion (for example "
+                "office, wedding, date, or funeral), or try a higher budget or "
+                "different colour."
+            ),
+        )
     return RecommendResponse(
         intent=intent,
         outfits=outfits,

@@ -1,0 +1,87 @@
+{
+  "_note": "Defaults only. Customs differ by family and community. Sets: colors and footwear colors are allowed; other colors apply to clothing.",
+  "funeral": {
+    "words": ["funeral", "condolence", "cremation", "prayer meet", "shok sabha", "terahvi"],
+    "occasion": "ethnic",
+    "formality": 3,
+    "colors": ["White", "Off White", "Cream", "Beige", "Grey"],
+    "support_colors": ["White", "Off White", "Cream", "Beige", "Grey"],
+    "footwear_colors": ["Black", "Brown", "Tan", "Beige", "White", "Grey"],
+    "footwear_types": ["Flats", "Sandals", "Formal Shoes"],
+    "patterns": ["solid"]
+  },
+  "funeral_christian": {
+    "words": ["christian funeral", "church funeral", "burial mass"],
+    "occasion": "formal",
+    "formality": 4,
+    "colors": ["Black", "Navy Blue", "Charcoal", "Grey"],
+    "footwear_colors": ["Black", "Brown"],
+    "footwear_types": ["Formal Shoes", "Flats"],
+    "patterns": ["solid"],
+    "western": true
+  },
+  "haldi": {
+    "words": ["haldi"],
+    "occasion": "ethnic",
+    "formality": 3,
+    "colors": ["Yellow", "Mustard", "Orange"],
+    "support_colors": ["White", "Off White", "Cream", "Beige", "Grey"],
+    "footwear_colors": ["Black", "Brown", "Tan", "Beige", "White", "Grey"],
+    "footwear_types": ["Sandals", "Flats"]
+  },
+  "mehendi": {
+    "words": ["mehendi", "mehndi"],
+    "occasion": "ethnic",
+    "formality": 3,
+    "colors": ["Green", "Sea Green", "Olive", "Lime Green", "Yellow", "Pink"],
+    "support_colors": ["White", "Off White", "Cream", "Beige", "Grey"],
+    "footwear_colors": ["Black", "Brown", "Tan", "Beige", "White", "Grey"],
+    "footwear_types": ["Sandals", "Flats"]
+  },
+  "gurdwara_mosque": {
+    "words": ["gurdwara", "mosque", "masjid", "namaz"],
+    "occasion": "ethnic",
+    "formality": 3,
+    "colors": ["White", "Off White", "Cream", "Beige", "Blue", "Green", "Peach", "Grey"],
+    "support_colors": ["White", "Off White", "Cream", "Beige", "Grey"],
+    "footwear_colors": ["Black", "Brown", "Tan", "Beige", "White", "Grey"],
+    "footwear_types": ["Sandals", "Flats"],
+    "patterns": ["solid", "textured"]
+  },
+  "convocation": {
+    "words": ["convocation", "graduation"],
+    "occasion": "formal",
+    "formality": 4,
+    "colors": ["White", "Cream", "Beige", "Navy Blue", "Black", "Maroon", "Grey"],
+    "footwear_colors": ["Black", "Brown"],
+    "footwear_types": ["Formal Shoes", "Flats"],
+    "patterns": ["solid", "striped"],
+    "western": true
+  },
+  "court": {
+    "words": ["court", "hearing"],
+    "occasion": "formal",
+    "formality": 5,
+    "colors": ["White", "Black", "Navy Blue", "Grey", "Charcoal"],
+    "footwear_colors": ["Black", "Brown"],
+    "footwear_types": ["Formal Shoes"],
+    "patterns": ["solid", "striped"],
+    "western": true
+  },
+  "hospital": {
+    "words": ["hospital"],
+    "occasion": "casual",
+    "formality": 2,
+    "colors": ["White", "Beige", "Blue", "Grey", "Navy Blue", "Olive"],
+    "footwear_colors": ["Black", "Brown", "Tan", "Beige", "White", "Grey"],
+    "footwear_types": ["Sandals", "Flats", "Casual Shoes"],
+    "patterns": ["solid", "striped"],
+    "western": true
+  },
+  "barbecue": {
+    "words": ["barbecue", "bbq", "cookout"],
+    "occasion": "casual",
+    "formality": 2,
+    "casual": true
+  }
+}

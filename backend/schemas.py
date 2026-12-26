@@ -12,6 +12,8 @@ Occasion = Literal["casual", "date_night", "ethnic", "formal", "party", "smart_c
 Venue = Literal[
     "general", "beach", "hotel", "rooftop", "office", "temple", "gym",
     "club", "travel", "restaurant", "cafe", "campus", "wedding_hall",
+    "funeral", "funeral_christian", "haldi", "mehendi", "gurdwara_mosque",
+    "convocation", "court", "hospital", "barbecue",
 ]
 StyleVibe = Literal["bold", "classy", "ethnic", "minimal", "sporty", "streetwear"]
 
