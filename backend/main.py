@@ -11,8 +11,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 
-from engine import COLOR_RGB, VibeFitEngine
+from build_look import BuildLookService
+from engine import COLOR_RGB, VibeFitEngine, requested_types_by_slot
 from schemas import (
+    BuildLookPairingsRequest,
+    BuildLookPairingsResponse,
+    BuildLookParseRequest,
+    BuildLookParseResponse,
+    BuildLookProductRequest,
+    BuildLookProductResponse,
+    CompleteBuildLookRequest,
+    CompleteBuildLookResponse,
     OutfitFeedbackRequest,
     OutfitFeedbackResponse,
     RecommendRequest,
@@ -139,6 +148,38 @@ def get_trends():
         raise HTTPException(status_code=500, detail="Trend feed is invalid or unavailable.") from exc
 
 
+def _build_look_service(request: Request) -> BuildLookService:
+    return BuildLookService(engine, str(request.base_url).rstrip("/"))
+
+
+@app.post("/api/build-look/parse", response_model=BuildLookParseResponse)
+def parse_build_look(req: BuildLookParseRequest, request: Request):
+    """Parse a single-item request; asks only for gender when it is unknown."""
+    return _build_look_service(request).parse(req)
+
+
+@app.post("/api/build-look/products", response_model=BuildLookProductResponse)
+def build_look_products(req: BuildLookProductRequest, request: Request):
+    """Return up to five current products for the requested item category."""
+    return _build_look_service(request).products(
+        req.intent, req.slot, req.article_types, req.exclude_ids
+    )
+
+
+@app.post("/api/build-look/pairings", response_model=BuildLookPairingsResponse)
+def build_look_pairings(req: BuildLookPairingsRequest, request: Request):
+    """Refresh all empty category suggestions against every selected item."""
+    return _build_look_service(request).pairings(
+        req.intent, req.anchor_id, req.selected_ids
+    )
+
+
+@app.post("/api/build-look/complete", response_model=CompleteBuildLookResponse)
+def complete_build_look(req: CompleteBuildLookRequest, request: Request):
+    """Fill suitable empty categories while retaining every user selection."""
+    return _build_look_service(request).complete(req)
+
+
 @app.post("/api/recommend", response_model=RecommendResponse)
 def recommend(req: RecommendRequest, request: Request):
     if engine.current_catalogue_error:
@@ -159,13 +200,22 @@ def recommend(req: RecommendRequest, request: Request):
         budget_override=req.budget_inr,
         color_override=req.preferred_color,
         n_outfits=req.n_outfits,
+        accessory_mode=req.accessory_mode,
+        build_around=req.build_around,
     )
     if not outfits:
+        requested = requested_types_by_slot(req.query)
+        if req.gender == "Men" and ("onepiece" in requested or req.build_around == "onepiece"):
+            detail = "The current collection has no matching one-piece item for Men. Switch to Women or ask for a men's top, trousers, and shoes."
+        elif "outerwear" in requested or req.build_around == "outerwear":
+            detail = "The current collection has no matching outerwear items. Add real jacket, coat, or blazer products to the current feed, then rebuild the catalogue."
+        elif req.budget_inr is not None and req.budget_inr <= 2000:
+            detail = f"The current collection has no complete look for these filters within ₹{req.budget_inr}. Raise the budget or add lower-priced current items for the missing outfit slots."
+        else:
+            detail = "No complete current look fits these filters and budget. Try another garment or build-around choice, raise the budget, or add matching current products."
         raise HTTPException(
             status_code=404,
-            detail=(
-                "No current products match that request and budget. Try another occasion, colour, or budget, or add matching products to the current collection."
-            ),
+            detail=detail,
         )
     return RecommendResponse(
         intent=intent,

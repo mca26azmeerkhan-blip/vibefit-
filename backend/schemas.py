@@ -17,6 +17,10 @@ Venue = Literal[
     "dinner", "sangeet", "navratri",
 ]
 StyleVibe = Literal["bold", "classy", "ethnic", "minimal", "sporty", "streetwear"]
+AccessoryMode = Literal["auto", "include"]
+BuildAround = Literal["auto", "top", "bottom", "footwear", "onepiece", "outerwear"]
+GenderSource = Literal["selected", "prompt", "missing"]
+PairCategory = Literal["top", "bottom", "footwear", "outerwear", "onepiece", "accessory"]
 
 
 class RecommendRequest(BaseModel):
@@ -25,6 +29,8 @@ class RecommendRequest(BaseModel):
     budget_inr: Optional[int] = Field(None, ge=500, le=50000)
     preferred_color: Optional[str] = Field(None, max_length=40)
     n_outfits: int = Field(3, ge=1, le=5)
+    accessory_mode: AccessoryMode = Field("auto", description="Auto adds 0–2 suitable accessories; include reserves budget for one when the collection has a suitable item.")
+    build_around: BuildAround = Field("auto", description="Choose the first item in a coordinated look. Auto uses the first explicitly requested product, or picks a suitable outfit anchor.")
 
     @field_validator("query")
     @classmethod
@@ -82,6 +88,106 @@ class ProductCard(BaseModel):
     is_new: bool = False
     style_tags: List[str] = Field(default_factory=list)
     source_checked_at: Optional[str] = None
+    price_is_estimate: bool = False
+    link_kind: Literal["product", "store_search"] = "product"
+
+
+class BuildLookIntent(BaseModel):
+    raw_query: str
+    gender: Optional[Gender] = None
+    gender_source: GenderSource = "missing"
+    anchor_slot: Optional[PairCategory] = None
+    anchor_article_types: List[str] = Field(default_factory=list)
+    explicit_types_by_slot: dict[str, List[str]] = Field(default_factory=dict)
+    occasion: Occasion = "casual"
+    venue: Venue = "general"
+    style_vibe: StyleVibe = "minimal"
+    formality_target: int = Field(3, ge=1, le=5)
+    allowed_usages: List[Usage] = Field(default_factory=lambda: ["casual", "smart_casual"])
+    preferred_color: Optional[str] = None
+    excluded_colors: List[str] = Field(default_factory=list)
+    budget_inr: int = Field(5000, ge=500, le=50000)
+    season: Optional[str] = None
+
+
+class BuildLookParseRequest(BaseModel):
+    query: str = Field(..., min_length=2, max_length=500)
+    gender: Optional[Gender] = None
+    budget_inr: Optional[int] = Field(None, ge=500, le=50000)
+    preferred_color: Optional[str] = Field(None, max_length=40)
+    excluded_colors: List[str] = Field(default_factory=list, max_length=12)
+
+
+class BuildLookParseResponse(BaseModel):
+    intent: BuildLookIntent
+    needs_gender: bool
+    clarification_question: Optional[str] = None
+    available_types_by_slot: dict[str, List[str]] = Field(default_factory=dict)
+    catalogue_gaps: List[str] = Field(default_factory=list)
+
+
+class BuildLookProductRequest(BaseModel):
+    intent: BuildLookIntent
+    slot: PairCategory
+    article_types: List[str] = Field(default_factory=list)
+    exclude_ids: List[int] = Field(default_factory=list)
+
+
+class BuildLookOption(BaseModel):
+    item: ProductCard
+    match_score: float = Field(ge=0, le=100)
+    reason: str
+
+
+class BuildLookProductResponse(BaseModel):
+    slot: PairCategory
+    options: List[BuildLookOption] = Field(default_factory=list, max_length=5)
+    message: Optional[str] = None
+    catalogue_gaps: List[str] = Field(default_factory=list)
+
+
+class BuildLookPairingsRequest(BaseModel):
+    intent: BuildLookIntent
+    anchor_id: int
+    selected_ids: List[int] = Field(..., min_length=1, max_length=12)
+
+
+class BuildLookPairingCategory(BaseModel):
+    key: str
+    title: str
+    slot: PairCategory
+    article_type: Optional[str] = None
+    selected_id: Optional[int] = None
+    options: List[BuildLookOption] = Field(default_factory=list, max_length=5)
+    unavailable_reason: Optional[str] = None
+
+
+class BuildLookPairingsResponse(BaseModel):
+    anchor_id: int
+    selected_items: List[ProductCard]
+    categories: List[BuildLookPairingCategory]
+    total_inr: int = Field(ge=0)
+    remaining_budget_inr: int = Field(ge=0)
+    warnings: List[str] = Field(default_factory=list)
+    catalogue_gaps: List[str] = Field(default_factory=list)
+
+
+class CompleteBuildLookRequest(BaseModel):
+    intent: BuildLookIntent
+    anchor_id: int
+    selected_ids: List[int] = Field(..., min_length=1, max_length=12)
+    accessory_mode: AccessoryMode = "auto"
+    skip_categories: List[str] = Field(default_factory=list, max_length=20)
+
+
+class CompleteBuildLookResponse(BaseModel):
+    selected_items: List[ProductCard]
+    added_items: List[ProductCard]
+    missing_categories: List[str] = Field(default_factory=list)
+    total_inr: int = Field(ge=0)
+    remaining_budget_inr: int = Field(ge=0)
+    warnings: List[str] = Field(default_factory=list)
+    message: str
 
 
 class MoodBoardOutfit(BaseModel):
@@ -106,13 +212,15 @@ class ParsedIntent(BaseModel):
     preferred_color: Optional[str] = None
     excluded_colors: List[str] = Field(default_factory=list)
     budget_inr: int = Field(ge=500, le=50000)
+    accessory_mode: AccessoryMode = "auto"
+    build_around: BuildAround = "auto"
 
 
 class RecommendResponse(BaseModel):
     intent: ParsedIntent
     outfits: List[MoodBoardOutfit] = Field(min_length=1, max_length=5)
     using_trained_models: bool
-    price_note: str = "Prices are from the current product collection. Check the linked store page before purchase."
+    price_note: str = "Catalogue prices are estimates. Store buttons open searches; check the store for availability and its current price."
 
 
 class SwapCandidate(BaseModel):

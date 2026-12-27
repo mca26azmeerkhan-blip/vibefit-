@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../models/vibefit_models.dart';
 import '../services/api_service.dart';
+import 'build_look_screen.dart';
 import 'mood_board_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -14,14 +15,17 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   final TextEditingController _queryCtrl = TextEditingController(
-    text: 'I need a dress for a date night at a hotel',
+    text: 'I need a polished outfit for a date night at a hotel',
   );
   final ApiService _api = ApiService();
   late Future<TrendFeed> _trendsFuture;
 
-  String _gender = 'Women';
+  String? _gender;
   double _budget = 4000;
   String? _selectedColor;
+  String _accessoryMode = 'auto';
+  String _buildAround = 'auto';
+  String _flowMode = 'complete';
   bool _loading = false;
 
   static const _wine = Color(0xFF6D2045);
@@ -289,7 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final feed = snapshot.data!;
-          final visible = feed.forGender(_gender);
+          final visible = _gender == null ? feed.trends : feed.forGender(_gender!);
           if (visible.isEmpty) return const SizedBox.shrink();
 
           return Column(
@@ -436,12 +440,30 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     setState(() => _loading = true);
     try {
+      var gender = _gender;
+      if (gender == null) {
+        final parsed = await _api.parseBuildLook(
+          query: query,
+          budgetInr: effectiveBudget,
+          preferredColor: _selectedColor,
+        );
+        gender = parsed.intent.gender;
+        if (gender == null) {
+          if (!mounted) return;
+          setState(() => _loading = false);
+          gender = await _askGender();
+          if (gender == null) return;
+        }
+        setState(() => _gender = gender);
+      }
       final resp = await _api.recommend(
         query: query,
-        gender: _gender,
+        gender: gender,
         budgetInr: effectiveBudget,
         preferredColor: _selectedColor,
         nOutfits: nOutfits,
+        accessoryMode: _accessoryMode,
+        buildAround: _buildAround,
       );
       if (!mounted) return;
       setState(() => _loading = false);
@@ -461,6 +483,41 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       );
     }
+  }
+
+  Future<String?> _askGender() => showDialog<String>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Who are you shopping for?'),
+          content: const Text('The clothing item alone does not determine gender.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'Men'), child: const Text('Men')),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'Women'), child: const Text('Women')),
+          ],
+        ),
+      );
+
+  Future<void> _startBuildFlow() async {
+    final query = _queryCtrl.text.trim();
+    if (query.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Type the item you want to start with.')),
+      );
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => BuildLookScreen(
+          api: _api,
+          initialQuery: query,
+          selectedGender: _gender,
+          budgetInr: ApiService.requestedBudgetInr(query) ?? _budget.round(),
+          preferredColor: _selectedColor,
+        ),
+      ),
+    );
   }
 
   Widget _label(String text) => Padding(
@@ -571,10 +628,16 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: double.infinity,
                 height: 54,
                 child: FilledButton(
-                  onPressed: _loading ? null : _generate,
+                  onPressed: _loading
+                      ? null
+                      : (_flowMode == 'build' ? _startBuildFlow : _generate),
                   style: FilledButton.styleFrom(backgroundColor: _wine),
                   child: Text(
-                    _loading ? 'Styling outfits...' : 'Show my looks →',
+                    _loading
+                        ? 'Styling outfits...'
+                        : (_flowMode == 'build'
+                            ? 'Choose my item →'
+                            : 'Show my looks →'),
                     style: const TextStyle(
                         fontSize: 16, fontWeight: FontWeight.w800),
                   ),
@@ -599,14 +662,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: SegmentedButton<String>(
+                          emptySelectionAllowed: true,
                           segments: const [
                             ButtonSegment(value: 'Women', label: Text('Women')),
                             ButtonSegment(value: 'Men', label: Text('Men')),
                           ],
-                          selected: {_gender},
+                          selected: _gender == null ? <String>{} : {_gender!},
                           onSelectionChanged: (s) =>
-                              setState(() => _gender = s.first),
+                              setState(() => _gender = s.isEmpty ? null : s.first),
                         ),
+                      ),
+                      const Padding(
+                        padding: EdgeInsets.only(top: 4),
+                        child: Text(
+                          'Shopping for (optional; VibeFit asks only if the request does not say)',
+                          style: TextStyle(fontSize: 11, color: Colors.black54),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      SegmentedButton<String>(
+                        segments: const [
+                          ButtonSegment(value: 'build', label: Text('Build My Look')),
+                          ButtonSegment(value: 'complete', label: Text('Complete looks')),
+                        ],
+                        selected: {_flowMode},
+                        onSelectionChanged: (selection) =>
+                            setState(() => _flowMode = selection.first),
                       ),
                       const SizedBox(height: 14),
                       _trendingNow(),
@@ -643,6 +724,57 @@ class _HomeScreenState extends State<HomeScreen> {
                         divisions: 28,
                         onChanged: (v) => setState(() => _budget = v),
                       ),
+                      if (_flowMode == 'complete') ...[
+                        _label('Accessories'),
+                        SegmentedButton<String>(
+                          segments: const [
+                            ButtonSegment(
+                              value: 'auto',
+                              label: Text('Auto · 0–2'),
+                              icon: Icon(Icons.auto_awesome_outlined),
+                            ),
+                            ButtonSegment(
+                              value: 'include',
+                              label: Text('Include · up to 2'),
+                              icon: Icon(Icons.add_circle_outline),
+                            ),
+                          ],
+                          selected: {_accessoryMode},
+                          onSelectionChanged: (selection) =>
+                              setState(() => _accessoryMode = selection.first),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Only suitable current items are added. Their prices count toward your budget; temple and funeral looks stay accessory-free.',
+                          style: TextStyle(fontSize: 11, color: Colors.black54),
+                        ),
+                        _label('Start with'),
+                        DropdownButtonFormField<String>(
+                          isExpanded: true,
+                          initialValue: _buildAround,
+                          decoration: const InputDecoration(
+                            filled: true,
+                            fillColor: Colors.white,
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(value: 'auto', child: Text('Auto — complete outfit')),
+                            DropdownMenuItem(value: 'top', child: Text('Top / shirt')),
+                            DropdownMenuItem(value: 'bottom', child: Text('Jeans / skirt / trousers')),
+                            DropdownMenuItem(value: 'footwear', child: Text('Shoes / footwear')),
+                            DropdownMenuItem(value: 'onepiece', child: Text('Dress / one-piece')),
+                            DropdownMenuItem(value: 'outerwear', child: Text('Jacket / outerwear')),
+                          ],
+                          onChanged: (value) {
+                            if (value != null) setState(() => _buildAround = value);
+                          },
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'Choose the first item. VibeFit matches the other clothes, shoes and suitable accessories around it.',
+                          style: TextStyle(fontSize: 11, color: Colors.black54),
+                        ),
+                      ],
                       _label('Colour (optional)'),
                       Wrap(
                         spacing: 10,

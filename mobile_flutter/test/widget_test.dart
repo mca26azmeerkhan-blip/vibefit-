@@ -27,6 +27,16 @@ void main() {
     expect(find.text('Where are you\ngoing today?'), findsOneWidget);
     expect(find.text('Pick an occasion'), findsOneWidget);
     expect(find.text('Show my looks →'), findsOneWidget);
+    expect(find.text('Accessories'), findsOneWidget);
+    expect(find.text('Auto · 0–2'), findsOneWidget);
+    expect(find.text('Include · up to 2'), findsOneWidget);
+    expect(find.text('Start with'), findsOneWidget);
+    expect(
+      find.text(
+        'Choose the first item. VibeFit matches the other clothes, shoes and suitable accessories around it.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('returning users skip the welcome screen',
@@ -37,6 +47,27 @@ void main() {
 
     expect(find.text('Where are you\ngoing today?'), findsOneWidget);
     expect(find.text('Your plans.\nYour style.'), findsNothing);
+  });
+
+  testWidgets('Build My Look mode is available without guessing gender',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const VibeFitApp());
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Build my look'));
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Build My Look'));
+    await tester.tap(find.text('Build My Look'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Choose my item →'), findsOneWidget);
+    expect(find.text('Show my looks →'), findsNothing);
+    final genderPicker = find.byWidgetPredicate((widget) =>
+        widget is SegmentedButton<String> &&
+        widget.segments.any((segment) => segment.value == 'Women') &&
+        widget.segments.any((segment) => segment.value == 'Men'));
+    expect(genderPicker, findsOneWidget);
+    expect(tester.widget<SegmentedButton<String>>(genderPicker).selected, isEmpty);
   });
 
   test(
@@ -112,5 +143,61 @@ void main() {
       feed.trends.first.storeLinks.keys,
       containsAll(['Amazon', 'Flipkart', 'Myntra']),
     );
+  });
+
+  test('parsed intent keeps accessory mode and build-around selection', () {
+    final intent = ParsedIntent.fromJson({
+      'raw_query': 'streetwear for college',
+      'gender': 'Men',
+      'occasion': 'casual',
+      'venue': 'campus',
+      'style_vibe': 'streetwear',
+      'formality_target': 2,
+      'allowed_usages': ['casual', 'smart_casual'],
+      'preferred_color': null,
+      'excluded_colors': [],
+      'budget_inr': 5000,
+      'accessory_mode': 'include',
+      'build_around': 'top',
+    });
+
+    expect(intent.accessoryMode, 'include');
+    expect(intent.buildAround, 'top');
+  });
+
+  test('Build My Look intent keeps parser fields in its API payload', () {
+    final intent = BuildLookIntent.fromJson({
+      'raw_query': 'a blue shirt for college, no black',
+      'gender': 'Men',
+      'gender_source': 'prompt',
+      'anchor_slot': 'top',
+      'anchor_article_types': ['Shirts'],
+      'explicit_types_by_slot': {
+        'top': ['Shirts'],
+        'accessory': ['Earrings'],
+      },
+      'occasion': 'casual',
+      'venue': 'campus',
+      'style_vibe': 'streetwear',
+      'formality_target': 2,
+      'allowed_usages': ['casual', 'smart_casual'],
+      'preferred_color': 'Blue',
+      'excluded_colors': ['Black'],
+      'budget_inr': 3000,
+      'season': 'Summer',
+    });
+
+    final body = intent.toJson();
+    expect(body['gender'], 'Men');
+    expect(body['anchor_article_types'], ['Shirts']);
+    expect(body['explicit_types_by_slot'], {
+      'top': ['Shirts'],
+      'accessory': ['Earrings'],
+    });
+    expect(body['preferred_color'], 'Blue');
+    expect(body['excluded_colors'], ['Black']);
+    expect(body['budget_inr'], 3000);
+    expect(body['formality_target'], 2);
+    expect(body['season'], 'Summer');
   });
 }

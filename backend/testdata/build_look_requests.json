@@ -1,0 +1,1937 @@
+[
+  {
+    "id": "men_shirt_1",
+    "query": "men's shirt for office; Navy Blue, no Black, under \u20b93500, classy style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_shirt_2",
+    "query": "I need a button-down shirt for men, for office. Prefer Navy Blue, avoid Black; budget Rs 3500. Keep it classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_shirt_3",
+    "query": "Looking for shrt for him to wear at office; Navy Blue, without Black, max \u20b93500; classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_shirt_4",
+    "query": "Could you suggest a linen shirt for a man, office; Navy Blue, no Black, within 3500 rupees, classy?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_shirt_5",
+    "query": "Help me find men's dress shirt for office: Navy Blue, exclude Black, budget \u20b93500. Make it classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_jeans_1",
+    "query": "men's jeans for college; Black, no White, under \u20b93000, streetwear style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_jeans_2",
+    "query": "I need a baggy jeans for men, for college. Prefer Black, avoid White; budget Rs 3000. Keep it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_jeans_3",
+    "query": "Looking for jens for him to wear at college; Black, without White, max \u20b93000; streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_jeans_4",
+    "query": "Could you suggest a denim jeans for a man, college; Black, no White, within 3000 rupees, streetwear?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_jeans_5",
+    "query": "Help me find men's straight jeans for college: Black, exclude White, budget \u20b93000. Make it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_kurta_1",
+    "query": "shaadi ke liye kurta for men, cream, no red, budget \u20b95000, ethnic",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "men_kurta_2",
+    "query": "I need a kurtaa for men, for shaadi. Prefer Cream, avoid Red; budget Rs 5000. Keep it ethnic.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "men_kurta_3",
+    "query": "Looking for cotton kurta for him to wear at shaadi; Cream, without Red, max \u20b95000; ethnic.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "men_kurta_4",
+    "query": "Could you suggest a ethnic kurta for a man, shaadi; Cream, no Red, within 5000 rupees, ethnic?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "men_kurta_5",
+    "query": "Help me find men's kurta for shaadi: Cream, exclude Red, budget \u20b95000. Make it ethnic.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "men_shorts_1",
+    "query": "men's shorts for gym workout; Blue, no Grey, under \u20b92200, sporty style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Shorts"
+      ],
+      "occasion": "sports",
+      "venue": "gym",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "Grey"
+      ],
+      "budget_inr": 2200,
+      "style_vibe": "sporty"
+    }
+  },
+  {
+    "id": "men_shorts_2",
+    "query": "I need a gym shorts for men, for gym workout. Prefer Blue, avoid Grey; budget Rs 2200. Keep it sporty.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Shorts"
+      ],
+      "occasion": "sports",
+      "venue": "gym",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "Grey"
+      ],
+      "budget_inr": 2200,
+      "style_vibe": "sporty"
+    }
+  },
+  {
+    "id": "men_shorts_3",
+    "query": "Looking for running shorts for him to wear at gym workout; Blue, without Grey, max \u20b92200; sporty.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Shorts"
+      ],
+      "occasion": "sports",
+      "venue": "gym",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "Grey"
+      ],
+      "budget_inr": 2200,
+      "style_vibe": "sporty"
+    }
+  },
+  {
+    "id": "men_shorts_4",
+    "query": "Could you suggest a shorts for a man, gym workout; Blue, no Grey, within 2200 rupees, sporty?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Shorts"
+      ],
+      "occasion": "sports",
+      "venue": "gym",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "Grey"
+      ],
+      "budget_inr": 2200,
+      "style_vibe": "sporty"
+    }
+  },
+  {
+    "id": "men_shorts_5",
+    "query": "Help me find men's shorts for gym workout: Blue, exclude Grey, budget \u20b92200. Make it sporty.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Shorts"
+      ],
+      "occasion": "sports",
+      "venue": "gym",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "Grey"
+      ],
+      "budget_inr": 2200,
+      "style_vibe": "sporty"
+    }
+  },
+  {
+    "id": "men_T-shirt_1",
+    "query": "men's T-shirt for beach; White, no Black, under \u20b92600, streetwear style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tshirts"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_T-shirt_2",
+    "query": "I need a tee for men, for beach. Prefer White, avoid Black; budget Rs 2600. Keep it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tshirts"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_T-shirt_3",
+    "query": "Looking for t-shirt for him to wear at beach; White, without Black, max \u20b92600; streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tshirts"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_T-shirt_4",
+    "query": "Could you suggest a graphic tee for a man, beach; White, no Black, within 2600 rupees, streetwear?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tshirts"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_T-shirt_5",
+    "query": "Help me find men's tee for beach: White, exclude Black, budget \u20b92600. Make it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tshirts"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_trousers_1",
+    "query": "men's trousers for hotel date night; Brown, no Blue, under \u20b94500, classy style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Trousers"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Brown",
+      "excluded_colors": [
+        "Blue"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_trousers_2",
+    "query": "I need a chinos for men, for hotel date night. Prefer Brown, avoid Blue; budget Rs 4500. Keep it classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Trousers"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Brown",
+      "excluded_colors": [
+        "Blue"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_trousers_3",
+    "query": "Looking for pants for him to wear at hotel date night; Brown, without Blue, max \u20b94500; classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Trousers"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Brown",
+      "excluded_colors": [
+        "Blue"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_trousers_4",
+    "query": "Could you suggest a pleated trousers for a man, hotel date night; Brown, no Blue, within 4500 rupees, classy?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Trousers"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Brown",
+      "excluded_colors": [
+        "Blue"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_trousers_5",
+    "query": "Help me find men's trousers for hotel date night: Brown, exclude Blue, budget \u20b94500. Make it classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Trousers"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Brown",
+      "excluded_colors": [
+        "Blue"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_cap_1",
+    "query": "men's cap for beach walk; Beige, no Black, under \u20b91600, streetwear style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Caps"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_cap_2",
+    "query": "I need a baseball cap for men, for beach walk. Prefer Beige, avoid Black; budget Rs 1600. Keep it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Caps"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_cap_3",
+    "query": "Looking for hat for him to wear at beach walk; Beige, without Black, max \u20b91600; streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Caps"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_cap_4",
+    "query": "Could you suggest a cap for a man, beach walk; Beige, no Black, within 1600 rupees, streetwear?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Caps"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_cap_5",
+    "query": "Help me find men's cap for beach walk: Beige, exclude Black, budget \u20b91600. Make it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Caps"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1600,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_blazer_1",
+    "query": "men's blazer for office interview; Navy Blue, no Red, under \u20b95000, classy style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "outerwear",
+      "anchor_article_types": [
+        "Blazers",
+        "Jackets"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_blazer_2",
+    "query": "I need a jacket for men, for office interview. Prefer Navy Blue, avoid Red; budget Rs 5000. Keep it classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "outerwear",
+      "anchor_article_types": [
+        "Blazers",
+        "Jackets"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_blazer_3",
+    "query": "Looking for blazer for him to wear at office interview; Navy Blue, without Red, max \u20b95000; classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "outerwear",
+      "anchor_article_types": [
+        "Blazers",
+        "Jackets"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_blazer_4",
+    "query": "Could you suggest a formal blazer for a man, office interview; Navy Blue, no Red, within 5000 rupees, classy?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "outerwear",
+      "anchor_article_types": [
+        "Blazers",
+        "Jackets"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_blazer_5",
+    "query": "Help me find men's blazer for office interview: Navy Blue, exclude Red, budget \u20b95000. Make it classy.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "outerwear",
+      "anchor_article_types": [
+        "Blazers",
+        "Jackets"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "Navy Blue",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "men_sandals_1",
+    "query": "men's sandals for beach; Tan, no Black, under \u20b91800, minimal style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Sandals",
+        "Sports Sandals",
+        "Flip Flops"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Tan",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1800,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "men_sandals_2",
+    "query": "I need a sandals for men, for beach. Prefer Tan, avoid Black; budget Rs 1800. Keep it minimal.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Sandals",
+        "Sports Sandals",
+        "Flip Flops"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Tan",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1800,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "men_sandals_3",
+    "query": "Looking for flip-flops for him to wear at beach; Tan, without Black, max \u20b91800; minimal.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Sandals",
+        "Sports Sandals",
+        "Flip Flops"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Tan",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1800,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "men_sandals_4",
+    "query": "Could you suggest a sandals for a man, beach; Tan, no Black, within 1800 rupees, minimal?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Sandals",
+        "Sports Sandals",
+        "Flip Flops"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Tan",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1800,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "men_sandals_5",
+    "query": "Help me find men's sandals for beach: Tan, exclude Black, budget \u20b91800. Make it minimal.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Sandals",
+        "Sports Sandals",
+        "Flip Flops"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Tan",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 1800,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "men_sweatshirt_1",
+    "query": "men's sweatshirt for college; Olive, no Pink, under \u20b93000, streetwear style.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Sweatshirts"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Olive",
+      "excluded_colors": [
+        "Pink"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_sweatshirt_2",
+    "query": "I need a hoodie for men, for college. Prefer Olive, avoid Pink; budget Rs 3000. Keep it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Sweatshirts"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Olive",
+      "excluded_colors": [
+        "Pink"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_sweatshirt_3",
+    "query": "Looking for sweatshirt for him to wear at college; Olive, without Pink, max \u20b93000; streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Sweatshirts"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Olive",
+      "excluded_colors": [
+        "Pink"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_sweatshirt_4",
+    "query": "Could you suggest a sweatshirt for a man, college; Olive, no Pink, within 3000 rupees, streetwear?",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Sweatshirts"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Olive",
+      "excluded_colors": [
+        "Pink"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "men_sweatshirt_5",
+    "query": "Help me find men's sweatshirt for college: Olive, exclude Pink, budget \u20b93000. Make it streetwear.",
+    "expected": {
+      "gender": "Men",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Sweatshirts"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Olive",
+      "excluded_colors": [
+        "Pink"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "women_skirt_1",
+    "query": "women's skirt for party; Black, no White, under \u20b93000, bold style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Skirts"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_skirt_2",
+    "query": "I need a mini skirt for women, for party. Prefer Black, avoid White; budget Rs 3000. Keep it bold.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Skirts"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_skirt_3",
+    "query": "Looking for skrit for her to wear at party; Black, without White, max \u20b93000; bold.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Skirts"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_skirt_4",
+    "query": "Could you suggest a pleated skirt for a woman, party; Black, no White, within 3000 rupees, bold?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Skirts"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_skirt_5",
+    "query": "Help me find women's skirt for party: Black, exclude White, budget \u20b93000. Make it bold.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Skirts"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_saree_1",
+    "query": "shaadi ke liye saree for women, pink, no black, budget \u20b95000, ethnic",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Sarees"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_saree_2",
+    "query": "I need a saari for women, for shaadi. Prefer Pink, avoid Black; budget Rs 5000. Keep it ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Sarees"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_saree_3",
+    "query": "Looking for sari for her to wear at shaadi; Pink, without Black, max \u20b95000; ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Sarees"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_saree_4",
+    "query": "Could you suggest a saree for a woman, shaadi; Pink, no Black, within 5000 rupees, ethnic?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Sarees"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_saree_5",
+    "query": "Help me find women's saree for shaadi: Pink, exclude Black, budget \u20b95000. Make it ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Sarees"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 5000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_dress_1",
+    "query": "women's dress for hotel date night; Maroon, no Yellow, under \u20b94500, classy style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Dresses"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Maroon",
+      "excluded_colors": [
+        "Yellow"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_dress_2",
+    "query": "I need a party dress for women, for hotel date night. Prefer Maroon, avoid Yellow; budget Rs 4500. Keep it classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Dresses"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Maroon",
+      "excluded_colors": [
+        "Yellow"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_dress_3",
+    "query": "Looking for dress for her to wear at hotel date night; Maroon, without Yellow, max \u20b94500; classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Dresses"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Maroon",
+      "excluded_colors": [
+        "Yellow"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_dress_4",
+    "query": "Could you suggest a dress for a woman, hotel date night; Maroon, no Yellow, within 4500 rupees, classy?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Dresses"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Maroon",
+      "excluded_colors": [
+        "Yellow"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_dress_5",
+    "query": "Help me find women's dress for hotel date night: Maroon, exclude Yellow, budget \u20b94500. Make it classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "onepiece",
+      "anchor_article_types": [
+        "Dresses"
+      ],
+      "occasion": "date_night",
+      "venue": "hotel",
+      "preferred_color": "Maroon",
+      "excluded_colors": [
+        "Yellow"
+      ],
+      "budget_inr": 4500,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_kurti_1",
+    "query": "women's kurti for temple; Cream, no Black, under \u20b93000, ethnic style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "temple",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_kurti_2",
+    "query": "I need a kurti for women, for temple. Prefer Cream, avoid Black; budget Rs 3000. Keep it ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "temple",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_kurti_3",
+    "query": "Looking for kurta for her to wear at temple; Cream, without Black, max \u20b93000; ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "temple",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_kurti_4",
+    "query": "Could you suggest a kurti for a woman, temple; Cream, no Black, within 3000 rupees, ethnic?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "temple",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_kurti_5",
+    "query": "Help me find women's kurti for temple: Cream, exclude Black, budget \u20b93000. Make it ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Kurtas",
+        "Kurtis"
+      ],
+      "occasion": "ethnic",
+      "venue": "temple",
+      "preferred_color": "Cream",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_shirt_1",
+    "query": "women's shirt for office; White, no Red, under \u20b93000, minimal style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "women_shirt_2",
+    "query": "I need a white shirt for women, for office. Prefer White, avoid Red; budget Rs 3000. Keep it minimal.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "women_shirt_3",
+    "query": "Looking for shrt for her to wear at office; White, without Red, max \u20b93000; minimal.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "women_shirt_4",
+    "query": "Could you suggest a button-down shirt for a woman, office; White, no Red, within 3000 rupees, minimal?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "women_shirt_5",
+    "query": "Help me find women's shirt for office: White, exclude Red, budget \u20b93000. Make it minimal.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Shirts"
+      ],
+      "occasion": "formal",
+      "venue": "office",
+      "preferred_color": "White",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "minimal"
+    }
+  },
+  {
+    "id": "women_jeans_1",
+    "query": "women's jeans for college; Blue, no White, under \u20b93500, streetwear style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "women_jeans_2",
+    "query": "I need a baggy jeans for women, for college. Prefer Blue, avoid White; budget Rs 3500. Keep it streetwear.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "women_jeans_3",
+    "query": "Looking for jens for her to wear at college; Blue, without White, max \u20b93500; streetwear.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "women_jeans_4",
+    "query": "Could you suggest a denim jeans for a woman, college; Blue, no White, within 3500 rupees, streetwear?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "women_jeans_5",
+    "query": "Help me find women's jeans for college: Blue, exclude White, budget \u20b93500. Make it streetwear.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Jeans"
+      ],
+      "occasion": "casual",
+      "venue": "campus",
+      "preferred_color": "Blue",
+      "excluded_colors": [
+        "White"
+      ],
+      "budget_inr": 3500,
+      "style_vibe": "streetwear"
+    }
+  },
+  {
+    "id": "women_heels_1",
+    "query": "women's heels for party; Black, no Green, under \u20b94000, classy style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Heels"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "Green"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_heels_2",
+    "query": "I need a high heels for women, for party. Prefer Black, avoid Green; budget Rs 4000. Keep it classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Heels"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "Green"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_heels_3",
+    "query": "Looking for heels for her to wear at party; Black, without Green, max \u20b94000; classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Heels"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "Green"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_heels_4",
+    "query": "Could you suggest a heels for a woman, party; Black, no Green, within 4000 rupees, classy?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Heels"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "Green"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_heels_5",
+    "query": "Help me find women's heels for party: Black, exclude Green, budget \u20b94000. Make it classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "footwear",
+      "anchor_article_types": [
+        "Heels"
+      ],
+      "occasion": "party",
+      "venue": "general",
+      "preferred_color": "Black",
+      "excluded_colors": [
+        "Green"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_handbag_1",
+    "query": "women's handbag for restaurant dinner; Beige, no Black, under \u20b93000, classy style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Handbags"
+      ],
+      "occasion": "date_night",
+      "venue": "restaurant",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_handbag_2",
+    "query": "I need a bag for women, for restaurant dinner. Prefer Beige, avoid Black; budget Rs 3000. Keep it classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Handbags"
+      ],
+      "occasion": "date_night",
+      "venue": "restaurant",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_handbag_3",
+    "query": "Looking for handbag for her to wear at restaurant dinner; Beige, without Black, max \u20b93000; classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Handbags"
+      ],
+      "occasion": "date_night",
+      "venue": "restaurant",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_handbag_4",
+    "query": "Could you suggest a handbag for a woman, restaurant dinner; Beige, no Black, within 3000 rupees, classy?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Handbags"
+      ],
+      "occasion": "date_night",
+      "venue": "restaurant",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_handbag_5",
+    "query": "Help me find women's handbag for restaurant dinner: Beige, exclude Black, budget \u20b93000. Make it classy.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "accessory",
+      "anchor_article_types": [
+        "Handbags"
+      ],
+      "occasion": "date_night",
+      "venue": "restaurant",
+      "preferred_color": "Beige",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 3000,
+      "style_vibe": "classy"
+    }
+  },
+  {
+    "id": "women_tank_top_1",
+    "query": "women's tank top for beach; Mint, no Black, under \u20b92000, bold style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tops",
+        "Camisoles"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Mint",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_tank_top_2",
+    "query": "I need a tank top for women, for beach. Prefer Mint, avoid Black; budget Rs 2000. Keep it bold.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tops",
+        "Camisoles"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Mint",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_tank_top_3",
+    "query": "Looking for crop top for her to wear at beach; Mint, without Black, max \u20b92000; bold.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tops",
+        "Camisoles"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Mint",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_tank_top_4",
+    "query": "Could you suggest a tank top for a woman, beach; Mint, no Black, within 2000 rupees, bold?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tops",
+        "Camisoles"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Mint",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_tank_top_5",
+    "query": "Help me find women's tank top for beach: Mint, exclude Black, budget \u20b92000. Make it bold.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "top",
+      "anchor_article_types": [
+        "Tops",
+        "Camisoles"
+      ],
+      "occasion": "casual",
+      "venue": "beach",
+      "preferred_color": "Mint",
+      "excluded_colors": [
+        "Black"
+      ],
+      "budget_inr": 2000,
+      "style_vibe": "bold"
+    }
+  },
+  {
+    "id": "women_salwar_1",
+    "query": "women's salwar for shaadi; Pink, no Red, under \u20b94000, ethnic style.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Salwar",
+        "Churidar"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_salwar_2",
+    "query": "I need a salwar for women, for shaadi. Prefer Pink, avoid Red; budget Rs 4000. Keep it ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Salwar",
+        "Churidar"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_salwar_3",
+    "query": "Looking for salwar for her to wear at shaadi; Pink, without Red, max \u20b94000; ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Salwar",
+        "Churidar"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_salwar_4",
+    "query": "Could you suggest a salwar for a woman, shaadi; Pink, no Red, within 4000 rupees, ethnic?",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Salwar",
+        "Churidar"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "ethnic"
+    }
+  },
+  {
+    "id": "women_salwar_5",
+    "query": "Help me find women's salwar for shaadi: Pink, exclude Red, budget \u20b94000. Make it ethnic.",
+    "expected": {
+      "gender": "Women",
+      "anchor_slot": "bottom",
+      "anchor_article_types": [
+        "Salwar",
+        "Churidar"
+      ],
+      "occasion": "ethnic",
+      "venue": "wedding_hall",
+      "preferred_color": "Pink",
+      "excluded_colors": [
+        "Red"
+      ],
+      "budget_inr": 4000,
+      "style_vibe": "ethnic"
+    }
+  }
+]

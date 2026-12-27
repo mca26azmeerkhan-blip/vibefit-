@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "max_options_per_category": 5,
+  "compatibility_warning_threshold": 0.42,
+  "auto_accessory_score_threshold": 0.6,
+  "max_auto_accessories": 2,
+  "gender_allowed_types": {
+    "Men": {
+      "top": ["Shirts", "Tshirts", "Kurtas", "Sweatshirts"],
+      "bottom": ["Jeans", "Trousers", "Shorts", "Churidar", "Track Pants"],
+      "footwear": ["Casual Shoes", "Sports Shoes", "Formal Shoes", "Sandals", "Sports Sandals", "Flip Flops"],
+      "outerwear": ["Blazers", "Jackets", "Sweatshirts"],
+      "onepiece": [],
+      "accessory": ["Watches", "Belts", "Sunglasses", "Caps", "Backpacks"]
+    },
+    "Women": {
+      "top": ["Tops", "Camisoles", "Shirts", "Tshirts", "Kurtas", "Kurtis"],
+      "bottom": ["Skirts", "Trousers", "Jeans", "Shorts", "Salwar", "Churidar", "Track Pants"],
+      "footwear": ["Heels", "Flats", "Sandals", "Casual Shoes", "Sports Shoes", "Formal Shoes", "Sports Sandals", "Flip Flops"],
+      "outerwear": ["Blazers", "Jackets", "Sweaters", "Sweatshirts"],
+      "onepiece": ["Dresses", "Sarees", "Jumpsuit"],
+      "accessory": ["Earrings", "Bangle", "Necklace and Chains", "Pendant", "Watches", "Handbags", "Sunglasses", "Belts"]
+    }
+  },
+  "anchor_pairings": {
+    "top": ["bottom", "outerwear", "footwear", "accessory"],
+    "bottom": ["top", "outerwear", "footwear", "accessory"],
+    "outerwear": ["top", "bottom", "footwear", "accessory"],
+    "onepiece": ["footwear", "accessory"],
+    "footwear": ["top", "bottom", "outerwear", "accessory"],
+    "accessory": ["top", "bottom", "outerwear", "footwear"]
+  },
+  "article_pairings": {
+    "Dresses": ["footwear", "accessory"],
+    "Sarees": ["footwear", "accessory"],
+    "Jumpsuit": ["footwear", "accessory"],
+    "Skirts": ["top", "outerwear", "footwear", "accessory"],
+    "Shirts": ["bottom", "outerwear", "footwear", "accessory"],
+    "Tshirts": ["bottom", "outerwear", "footwear", "accessory"],
+    "Tops": ["bottom", "outerwear", "footwear", "accessory"],
+    "Camisoles": ["bottom", "outerwear", "footwear", "accessory"],
+    "Kurtas": ["bottom", "outerwear", "footwear", "accessory"],
+    "Kurtis": ["bottom", "outerwear", "footwear", "accessory"],
+    "Jeans": ["top", "outerwear", "footwear", "accessory"],
+    "Trousers": ["top", "outerwear", "footwear", "accessory"],
+    "Shorts": ["top", "outerwear", "footwear", "accessory"],
+    "Salwar": ["top", "outerwear", "footwear", "accessory"],
+    "Churidar": ["top", "outerwear", "footwear", "accessory"],
+    "Blazers": ["top", "bottom", "footwear", "accessory"],
+    "Jackets": ["top", "bottom", "footwear", "accessory"],
+    "Sweatshirts": ["bottom", "footwear", "accessory"]
+  },
+  "article_pairing_types": {
+    "Skirts": {
+      "top": ["Tops", "Camisoles", "Shirts", "Tshirts"],
+      "outerwear": ["Blazers", "Jackets", "Sweaters", "Sweatshirts"]
+    },
+    "Kurtas": {
+      "bottom": ["Churidar", "Salwar", "Trousers", "Jeans"]
+    },
+    "Kurtis": {
+      "bottom": ["Churidar", "Salwar", "Trousers", "Jeans"]
+    },
+    "Blazers": {
+      "top": ["Shirts", "Tshirts", "Tops"]
+    },
+    "Jackets": {
+      "top": ["Shirts", "Tshirts", "Tops"]
+    }
+  },
+  "occasion_blocked_types": {
+    "gym": ["Sarees", "Dresses", "Jumpsuit", "Formal Shoes", "Heels", "Clutches", "Earrings", "Bangle"],
+    "funeral": ["Caps", "Sunglasses", "Earrings", "Bangle", "Jewellery Set", "Clutches"],
+    "funeral_christian": ["Caps", "Sunglasses", "Earrings", "Bangle", "Jewellery Set", "Clutches"]
+  },
+  "solemn_venues": ["funeral", "funeral_christian", "temple", "gurdwara_mosque"],
+  "explicit_gender_item_override": true
+}

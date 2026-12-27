@@ -61,6 +61,25 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
     return const Color(0xFF6B6B76);
   }
 
+  String _slotLabel(String slot) {
+    switch (slot) {
+      case 'top':
+        return 'top';
+      case 'bottom':
+        return 'jeans / skirt';
+      case 'footwear':
+        return 'shoes';
+      case 'onepiece':
+        return 'one-piece';
+      case 'outerwear':
+        return 'jacket';
+      case 'accessory':
+        return 'accessory';
+      default:
+        return slot;
+    }
+  }
+
   Future<void> _openBuyUrl(String url) async {
     final uri = Uri.parse(url);
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -211,6 +230,12 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                       _tag(intent.venue, Icons.place_outlined),
                     _tag('≤ ₹${intent.budgetInr}',
                         Icons.account_balance_wallet_outlined),
+                    _tag(
+                      intent.accessoryMode == 'include'
+                          ? 'Accessories: include'
+                          : 'Accessories: auto',
+                      Icons.auto_awesome,
+                    ),
                   ],
                 ),
               ),
@@ -271,6 +296,28 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                           _buildPinterestCollage(outfit, isSaved),
                           const SizedBox(height: 12),
 
+                          if (intent.accessoryMode == 'include' &&
+                              !const {
+                                'funeral',
+                                'funeral_christian',
+                                'temple',
+                                'gurdwara_mosque',
+                              }.contains(intent.venue) &&
+                              !outfit.items.any((item) => item.slot == 'accessory'))
+                            Container(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF8E8),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFECD8A8)),
+                              ),
+                              child: const Text(
+                                'No suitable current accessory fits this look and budget. Try Auto, raise the budget, or add matching real products to the collection.',
+                                style: TextStyle(fontSize: 12, height: 1.3),
+                              ),
+                            ),
+
                           _lookFeedbackPanel(outfit, feedbackKey),
                           const SizedBox(height: 12),
 
@@ -306,7 +353,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
 
                           // 2. SHOP & SWAP THIS LOOK LIST
                           const Text(
-                            'Shop & Swap This Look',
+                            'Starting item + matching pieces',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -446,6 +493,16 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                         fontWeight: FontWeight.w900,
                         color: _wine,
                         letterSpacing: -0.3,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'STARTING WITH ${_slotLabel(outfit.items.first.slot).toUpperCase()}',
+                      style: const TextStyle(
+                        fontSize: 8.5,
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFF6D2045),
                       ),
                     ),
                   ],
@@ -651,7 +708,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '₹${outfit.totalInr}',
+                      '${outfit.items.any((item) => item.priceIsEstimate) ? 'Est. ' : ''}₹${outfit.totalInr}',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -832,6 +889,18 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (pinNo == 1) ...[
+                  const Text(
+                    'STARTING PIECE',
+                    style: TextStyle(
+                      fontSize: 8,
+                      letterSpacing: 0.7,
+                      fontWeight: FontWeight.w900,
+                      color: _wine,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                ],
                 Row(
                   children: [
                     Container(
@@ -892,7 +961,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '₹${item.priceInr} • ${item.baseColor}',
+                  '${item.priceIsEstimate ? 'Est. ' : ''}₹${item.priceInr} • ${item.baseColor}',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -934,7 +1003,10 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   visualDensity: VisualDensity.compact,
                   minimumSize: const Size(64, 30),
                 ),
-                child: const Text('Buy ↗', style: TextStyle(fontSize: 11)),
+                child: Text(
+                  item.linkKind == 'store_search' ? 'Search ↗' : 'Buy ↗',
+                  style: const TextStyle(fontSize: 11),
+                ),
               ),
             ],
           ),

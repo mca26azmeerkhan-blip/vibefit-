@@ -104,7 +104,7 @@ STYLE_TITLE_CUES = {
 
 def explicit_style_vibe(query: str) -> Optional[str]:
     """Map clear style words to the model's supported broad style labels."""
-    text = query.lower()
+    text = normalize_prompt_text(query)
     if re.search(r"\b(?:streetwear|street style|gen\s*z|gen-z|y2k|skater|grunge|oversized|baggy|cargo)\b", text):
         return "streetwear"
     if re.search(r"\b(?:old money|quiet luxury|preppy|tailored|polished)\b", text):
@@ -123,37 +123,89 @@ def explicit_style_vibe(query: str) -> Optional[str]:
 def requested_garment(query: str) -> Optional[Tuple[str, set[str]]]:
     """Compatibility wrapper for the first explicitly requested item type."""
     requested = requested_types_by_slot(query)
-    for slot in ("onepiece", "top", "bottom", "footwear", "accessory", "outerwear"):
-        if slot in requested:
-            return slot, requested[slot]
-    return None
+    slot = requested_anchor_slot(query)
+    return (slot, requested[slot]) if slot in requested else None
+
+
+def normalize_prompt_text(query: str) -> str:
+    """Normalize common fashion shorthand and typos without fuzzy guessing."""
+    text = query.lower()
+    aliases = (
+        (r"\b(?:shrt|shrit)\b", "shirt"),
+        (r"\b(?:jens|jns)\b", "jeans"),
+        (r"\b(?:skrit|skrt)\b", "skirt"),
+        (r"\b(?:saari|saree)\b", "saree"),
+        (r"\bkurtaa\b", "kurta"),
+        (r"\bstretwear\b", "streetwear"),
+        (r"\bparti\b", "party"),
+        (r"\bbech\b", "beach"),
+        (r"\bweddng\b", "wedding"),
+    )
+    for pattern, replacement in aliases:
+        text = re.sub(pattern, replacement, text)
+    return text
+
+
+_REQUESTED_ANCHOR_PATTERNS = (
+    (r"\b(?:sundress|dress(?:es)?)(?!\s+shirts?)\b|\b(?:jumpsuits?|one[- ]piece|swimsuit|cover[- ]?up|sarees?|saris?|co[- ]?ords?|matching set)\b", "onepiece"),
+    (r"\b(?:t[- ]?shirts?|tees?|graphic tees?|shirts?|button[- ]downs?|oxford shirts?|tops?|blouses?|crop tops?|tank tops?|camisoles?|kurtas?|kurtis?|sweatshirts?|hoodies?|sweaters?|cardigans?|overshirts?)\b", "top"),
+    (r"\b(?:shorts|baggy jeans?|jeans?|denim|cargo(?: pants| trousers)?|chinos?|trousers?|pleated pants?|pants?|skirts?|churidars?|salwars?)\b", "bottom"),
+    (r"\b(?:jackets?|blazers?|coats?)\b", "outerwear"),
+    (r"\b(?:sneakers?|trainers?|loafers?|dress shoes?|oxfords?|sandals?|flip[- ]flops?|heels?|shoes?)\b", "footwear"),
+    (r"\b(?:hats?|caps?|sunglasses|watches?|totes?|handbags?|bags?|earrings?|hoops?|necklaces?|chains?|bracelets?|bangles?|rings?|jewell?ery|accessor(?:y|ies))\b", "accessory"),
+)
+
+
+def requested_anchor_slot(query: str) -> Optional[str]:
+    """Return the first explicitly named item category in the prompt."""
+    matches = []
+    text = normalize_prompt_text(query)
+    for priority, (pattern, slot) in enumerate(_REQUESTED_ANCHOR_PATTERNS):
+        match = re.search(pattern, text)
+        if match:
+            matches.append((match.start(), priority, slot))
+    return min(matches)[2] if matches else None
 
 
 def requested_types_by_slot(query: str) -> Dict[str, set[str]]:
     """Extract explicit product requests without limiting a prompt to one item."""
-    text = query.lower()
+    text = normalize_prompt_text(query)
     matches = [
-        (r"\b(?:sundress|dress)\b", "onepiece", {"Dresses"}),
+        (r"\b(?:sundress|dress(?:es)?)(?!\s+shirts?)\b", "onepiece", {"Dresses"}),
         (r"\bjumpsuits?\b", "onepiece", {"Jumpsuit"}),
         (r"\b(?:one[- ]piece|swimsuit|cover[- ]?up)\b", "onepiece", {"Dresses", "Jumpsuit"}),
         (r"\b(?:saree|sari)\b", "onepiece", {"Sarees"}),
         (r"\b(?:kurta|kurti)\b", "top", {"Kurtas", "Kurtis"}),
+        (r"\bjackets?\b", "outerwear", {"Jackets"}),
+        (r"\bblazers?\b", "outerwear", {"Blazers"}),
+        (r"\bcoats?\b", "outerwear", {"Coats"}),
+        (r"\bcardigans?\b", "top", {"Sweaters"}),
+        (r"\bovershirts?\b", "top", {"Shirts"}),
         (r"\b(?:t[- ]?shirts?|tees?|graphic tees?)\b", "top", {"Tshirts"}),
-        (r"\b(?:shirts?|button[- ]?downs?|oxford shirts?)\b", "top", {"Shirts"}),
+        (r"(?<!t[- ])\b(?:shirts?|button[- ]?downs?|oxford shirts?)\b", "top", {"Shirts"}),
+        (r"\b(?:sweatshirts?|hoodies?)\b", "top", {"Sweatshirts"}),
+        (r"\b(?:tank tops?|camisoles?)\b", "top", {"Tops", "Camisoles"}),
+        (r"\b(?:crop tops?|blouses?)\b", "top", {"Tops"}),
+        (r"\b(?:tops?)\b", "top", {"Tops", "Kurtas", "Kurtis", "Tunics", "Camisoles", "Sweaters", "Sweatshirts", "Shirts", "Tshirts"}),
+        (r"\bsweaters?\b", "top", {"Sweaters"}),
         (r"\b(?:co[- ]?ord(?:s| set)?|matching set)\b", "onepiece", {"Dresses", "Jumpsuit", "Kurta Sets"}),
         (r"\bshorts\b", "bottom", {"Shorts"}),
         (r"\b(?:baggy jeans?|jeans?|denim)\b", "bottom", {"Jeans"}),
-        (r"\b(?:cargo(?: pants| trousers)?|chinos?|trousers?|pleated pants?)\b", "bottom", {"Trousers"}),
+        (r"\b(?:cargo(?: pants| trousers)?|chinos?|trousers?|pleated pants?|pants?)\b", "bottom", {"Trousers"}),
+        (r"\b(?:churidars?|salwars?)\b", "bottom", {"Churidar", "Salwar"}),
         (r"\bskirts?\b", "bottom", {"Skirts"}),
         (r"\b(?:sneakers?|trainers?)\b", "footwear", {"Casual Shoes", "Sports Shoes"}),
         (r"\b(?:loafers?|dress shoes?|oxfords?)\b", "footwear", {"Formal Shoes", "Casual Shoes"}),
-        (r"\b(?:sandals?|flip[- ]flops?)\b", "footwear", {"Sandals", "Sports Sandals", "Flip Flops"}),
+        (r"\bflip[- ]flops?\b", "footwear", {"Flip Flops"}),
+        (r"\bsandals?\b", "footwear", {"Sandals", "Sports Sandals"}),
         (r"\bheels?\b", "footwear", {"Heels"}),
         (r"\bshoes?\b", "footwear", {"Casual Shoes", "Formal Shoes", "Sports Shoes", "Flats", "Sandals", "Heels", "Flip Flops"}),
         (r"\b(?:hat|cap)\b", "accessory", {"Caps"}),
         (r"\bsunglasses\b", "accessory", {"Sunglasses"}),
         (r"\bwatch(?:es)?\b", "accessory", {"Watches"}),
-        (r"\b(?:tote|hand)?bags?\b", "accessory", {"Handbags", "Backpacks", "Clutches"}),
+        (r"\bbackpacks?\b", "accessory", {"Backpacks"}),
+        (r"\bhandbags?\b", "accessory", {"Handbags"}),
+        (r"\b(?:tote|bags?)\b", "accessory", {"Handbags", "Backpacks", "Clutches"}),
         (r"\b(?:earrings?|hoops?)\b", "accessory", {"Earrings"}),
         (r"\b(?:necklace|chain)\b", "accessory", {"Necklace and Chains", "Pendant"}),
         (r"\b(?:jewell?ery|accessor(?:y|ies))\b", "accessory", {"Bangle", "Bracelet", "Earrings", "Jewellery Set", "Necklace and Chains", "Pendant", "Ring", "Watches", "Sunglasses", "Caps", "Handbags", "Backpacks"}),
@@ -543,6 +595,12 @@ class VibeFitEngine:
         self.nlp_bundle = None
         self.compat_model: Optional[CompatibilityMLP] = None
         self.metrics_summary: dict = {}
+        pairing_rules_path = self.bundle_dir.parent / "pairing_rules.json"
+        self.pairing_rules = (
+            json.loads(pairing_rules_path.read_text(encoding="utf-8"))
+            if pairing_rules_path.exists()
+            else {}
+        )
         self.current_catalogue_error: Optional[str] = None
 
         self._load_artifacts()
@@ -668,6 +726,46 @@ class VibeFitEngine:
         )
         return frame[~(youth | suspect_unisex_novelty)]
 
+    def _gender_allowed_types(self, gender: str, slot: Optional[str] = None) -> set[str]:
+        by_slot = self.pairing_rules.get("gender_allowed_types", {}).get(gender, {})
+        if slot is not None:
+            return set(by_slot.get(slot, []))
+        return {article for values in by_slot.values() for article in values}
+
+    def _gender_current_frame(
+        self, gender: str, explicit_types_by_slot: Optional[Dict[str, set[str]]] = None
+    ) -> pd.DataFrame:
+        """Keep a user's gender selection strict, except for a type they named."""
+        explicit_types_by_slot = explicit_types_by_slot or {}
+        current = self.cat_df[self.cat_df["catalogue_source"].eq("current")]
+        same_audience = current["gender"].isin([gender, "Unisex"])
+        allowed_types = self._gender_allowed_types(gender)
+        explicitly_named_outside_list = pd.Series(False, index=current.index)
+        for slot, types in explicit_types_by_slot.items():
+            if not types:
+                continue
+            outside_list = set(types) - self._gender_allowed_types(gender, slot)
+            if outside_list:
+                explicitly_named_outside_list |= (
+                    current["slot"].eq(slot) & current["articleType"].isin(outside_list)
+                )
+        return current[same_audience | explicitly_named_outside_list]
+
+    def _apply_gender_type_rules(
+        self,
+        frame: pd.DataFrame,
+        gender: str,
+        explicit_types_by_slot: Optional[Dict[str, set[str]]] = None,
+    ) -> pd.DataFrame:
+        """Filter automatic choices; an explicitly requested type is allowed."""
+        explicit_types_by_slot = explicit_types_by_slot or {}
+        keep = pd.Series(False, index=frame.index)
+        for slot in set(frame["slot"].dropna().astype(str)):
+            allowed = self._gender_allowed_types(gender, slot)
+            named = explicit_types_by_slot.get(slot, set())
+            keep |= frame["slot"].eq(slot) & frame["articleType"].isin(allowed | named)
+        return frame[keep]
+
     def _style_vibe_item_score(self, idx: int, vibe: str, slot: str) -> float:
         row = self.cat_df.loc[idx]
         type_score = STYLE_TYPE_AFFINITY.get(vibe, {}).get(slot, {}).get(
@@ -732,6 +830,43 @@ class VibeFitEngine:
             return frame
         styled = frame[frame["articleType"].isin(allowed)]
         return styled if not styled.empty else frame
+
+    @staticmethod
+    def _accessory_types_for_context(intent: ParsedIntent, night: bool) -> set[str]:
+        """Keep automatic extras wearable for the occasion instead of using filler."""
+        if intent.venue in {"funeral", "funeral_christian", "temple", "gurdwara_mosque"}:
+            return set()
+        if intent.venue == "beach":
+            if not night:
+                return {"Caps", "Sunglasses"}
+            return (
+                {"Watches", "Belts", "Bracelet", "Necklace and Chains"}
+                if intent.gender == "Men"
+                else {"Watches", "Bracelet", "Necklace and Chains", "Earrings", "Handbags"}
+            )
+        if intent.venue == "gym" or intent.occasion == "sports":
+            return {"Caps", "Backpacks", "Watches"}
+        if intent.venue in {"hotel", "rooftop", "restaurant", "club"} or intent.occasion in {"date_night", "party"}:
+            if intent.gender == "Men":
+                return {"Watches", "Belts", "Necklace and Chains", "Bracelet"}
+            return {
+                "Watches", "Belts", "Handbags", "Clutches", "Earrings",
+                "Jewellery Set", "Necklace and Chains", "Pendant", "Bracelet", "Bangle", "Ring",
+            }
+        if intent.venue in {"office", "court", "convocation"} or intent.occasion == "formal":
+            if intent.gender == "Men":
+                return {"Watches", "Belts", "Wallets", "Necklace and Chains", "Bracelet"}
+            return {"Watches", "Belts", "Handbags", "Earrings", "Necklace and Chains", "Bracelet"}
+        if intent.gender == "Men":
+            return {
+                "Caps", "Backpacks", "Sunglasses", "Watches", "Belts", "Wallets",
+                "Necklace and Chains", "Bracelet",
+            }
+        return {
+            "Caps", "Backpacks", "Sunglasses", "Watches", "Belts", "Handbags",
+            "Clutches", "Wallets", "Earrings", "Necklace and Chains", "Bracelet",
+            "Bangle", "Ring", "Jewellery Set", "Pendant",
+        }
 
     def _color_harmony(self, i: int, j: int) -> Tuple[float, float, float, float]:
         h1, s1, v1 = self.hsv_list[i]
@@ -920,8 +1055,10 @@ class VibeFitEngine:
         gender_override: Optional[str] = None,
         budget_override: Optional[int] = None,
         color_override: Optional[str] = None,
+        accessory_mode: str = "auto",
+        build_around: str = "auto",
     ) -> ParsedIntent:
-        t = query.lower()
+        t = normalize_prompt_text(query)
         occ = "casual"
         style = "minimal"
         gender = "Women"
@@ -947,6 +1084,17 @@ class VibeFitEngine:
         explicit_style = explicit_style_vibe(t)
         if explicit_style:
             style = explicit_style
+
+        # A short product request is not evidence of a gym, party, or formal
+        # occasion. The small intent model can overfit words such as “jeans”
+        # and label a plain item request as sportswear, filtering the requested
+        # product away. Use a neutral styling context unless the prompt names
+        # an occasion or a venue.
+        has_explicit_context = bool(occ_rules.KNOWN.search(t))
+        if requested_types_by_slot(t) and not has_explicit_context:
+            occ = "casual"
+            if not explicit_style:
+                style = "minimal"
 
         # Multi-cue venue & occasion resolver (handles compound prompts like
         # "beach wedding", "party on a beach", "brunch at a cafe", "fine dining at a hotel"!)
@@ -1037,7 +1185,7 @@ class VibeFitEngine:
             elif occ_rules.has_word(t, "dress") and not occ_rules.has_word(t, "gym"):
                 gender = "Women"
 
-        rule_id = occ_rules.detect(query)
+        rule_id = occ_rules.detect(t)
         # Keep more specific venue profiles (hotel/rooftop/beach/restaurant)
         # when a user writes phrases like "hotel dinner" or "beach dinner".
         if rule_id == "dinner" and (
@@ -1087,6 +1235,8 @@ class VibeFitEngine:
             preferred_color=color_override or extract_color(query),
             excluded_colors=sorted(occ_rules.excluded_colors(query, COLOR_KEYWORDS)),
             budget_inr=int(budget_override or extract_budget_inr(query)),
+            accessory_mode=accessory_mode,
+            build_around=build_around,
         )
 
     def _row_to_card(self, idx: int, base_url: str) -> ProductCard:
@@ -1132,6 +1282,15 @@ class VibeFitEngine:
             for tag in str(r.get("style_tags", "") or "").replace(",", ";").split(";")
             if tag.strip()
         ]
+        buy_url = str(r.get("buy_url", "") or "").strip()
+        is_current = str(r.get("catalogue_source", "")) == "current"
+        if is_current and buy_url:
+            host = (urllib.parse.urlparse(buy_url).hostname or "").lower()
+            if host:
+                domain = host[4:] if host.startswith("www.") else host
+                buy_url = "https://www.google.com/search?q=" + urllib.parse.quote_plus(
+                    f"site:{domain} {str(r['productDisplayName'])}"
+                )
         return ProductCard(
             id=pid,
             name=str(r["productDisplayName"]),
@@ -1146,12 +1305,14 @@ class VibeFitEngine:
             season=str(r["season"]),
             platform=str(r["platform"]),
             price_inr=int(r["price_inr"]),
-            buy_url=str(r["buy_url"]),
+            buy_url=buy_url,
             image_url=image_url,
             item_only_note=item_note,
             is_new=is_new,
             style_tags=style_tags,
             source_checked_at=(str(r.get("source_checked_at", "")).strip() or None),
+            price_is_estimate=is_current,
+            link_kind="store_search" if is_current else "product",
         )
 
     def _filter_by_occasion_rules(
@@ -1221,6 +1382,22 @@ class VibeFitEngine:
             # return no footwear candidate instead of violating the dress code.
             if v_prof["prefer_footwear"]:
                 fw_ok = cand[(cand["slot"] != "footwear") | (cand["articleType"].isin(v_prof["prefer_footwear"]))]
+                # The current feed can be much smaller than the legacy training
+                # catalogue. Let the ranker consider plausible casual shoes and
+                # sandals when the user's budget cannot reach the ideal list.
+                if venue in {"hotel", "rooftop", "restaurant"}:
+                    fallback_feet = df[
+                        (df["slot"] == "footwear")
+                        & df["articleType"].isin({"Casual Shoes", "Sandals"})
+                    ]
+                    fallback_feet = fallback_feet[
+                        ~fallback_feet["productDisplayName"].fillna("").str.contains(
+                            r"(?i)\b(?:rain|waterproof|running|walking|training|clog)\b",
+                            regex=True,
+                        )
+                    ]
+                    if not fallback_feet.empty:
+                        fw_ok = pd.concat([fw_ok[fw_ok["slot"] != "footwear"], fallback_feet])
                 cand = fw_ok
             # Preserve the venue's hard exclusions even when the remaining
             # catalogue is small. The recommendation layer may relax usage tags,
@@ -1354,8 +1531,13 @@ class VibeFitEngine:
         budget_override: Optional[int] = None,
         color_override: Optional[str] = None,
         n_outfits: int = 3,
+        accessory_mode: str = "auto",
+        build_around: str = "auto",
     ) -> Tuple[ParsedIntent, List[MoodBoardOutfit]]:
-        intent = self.parse_intent(query, gender_override, budget_override, color_override)
+        intent = self.parse_intent(
+            query, gender_override, budget_override, color_override,
+            accessory_mode, build_around,
+        )
         if self.current_catalogue_error or not self.current_item_ids:
             return intent, []
         requested_by_slot = requested_types_by_slot(query)
@@ -1369,14 +1551,8 @@ class VibeFitEngine:
         if not query_has_occasion and not requested_by_slot and not explicit_style_vibe(query):
             return intent, []
 
-        gender_df = self.cat_df[
-            self.cat_df["catalogue_source"].eq("current")
-            & self.cat_df["gender"].isin([intent.gender, "Unisex"])
-        ].copy()
-        # Clean mislabeled Kaggle Unisex rows (e.g., 1 Heel tagged Unisex!)
-        if intent.gender == "Men":
-            mens_exclude = {"Heels", "Sarees", "Skirts", "Dresses", "Lehenga Choli", "Clutches", "Kurtis", "Leggings", "Palazzos", "Camisoles", "Jeggings", "Bangle", "Earrings", "Jewellery Set"}
-            gender_df = gender_df[~gender_df["articleType"].isin(mens_exclude)]
+        gender_df = self._gender_current_frame(intent.gender, requested_by_slot).copy()
+        gender_df = self._apply_gender_type_rules(gender_df, intent.gender, requested_by_slot)
 
         rule_id = occ_rules.detect(query)
         if rule_id == "dinner" and (
@@ -1440,9 +1616,16 @@ class VibeFitEngine:
                     & (~strict_df["id"].isin(exclude_ids))
                 ]
             p = self._apply_style_type_filter(p, intent, slot_name)
+            if slot_name == "accessory" and intent.venue in {
+                "funeral", "funeral_christian", "temple", "gurdwara_mosque"
+            }:
+                return []
             requested_types = requested_by_slot.get(slot_name)
             if requested_types:
                 p = p[p["articleType"].isin(requested_types)]
+            if slot_name == "accessory" and not requested_specific_accessory_types(query):
+                context_types = self._accessory_types_for_context(intent, is_night)
+                p = p[p["articleType"].isin(context_types)]
             if slot_name == "accessory" and used_accessory_types:
                 p = p[~p["articleType"].isin(used_accessory_types)]
             if beach_sun_accessories and slot_name == "accessory" and used_accessory_types:
@@ -1465,6 +1648,11 @@ class VibeFitEngine:
             venue_color_bonus = (p["baseColour"].isin(v_prof["preferred_colors"]).astype(float) * 1.15 - p["baseColour"].isin(v_prof["avoid_colors"]).astype(float) * 1.6) if v_prof else 0.0
             venue_pat_bonus = (p["pattern"].isin(v_prof["prefer_patterns"]).astype(float) * 0.55) if v_prof else 0.0
             venue_season_bonus = (p["season"].isin(v_prof["prefer_seasons"]).astype(float) * 0.35) if v_prof else 0.0
+            venue_shoe_bonus = (
+                p["articleType"].isin(v_prof["prefer_footwear"]).astype(float) * 2.0
+                if v_prof and slot_name == "footwear"
+                else 0.0
+            )
             solid_bonus = (p["pattern"].isin(["solid", "textured"])).astype(float) * 0.7 if intent.formality_target >= 4 else 0.0
             print_penalty = (p["pattern"].isin(["printed", "checked"])).astype(float) * 1.4 if intent.formality_target >= 4 else 0.0
             tshirt_penalty = (p["articleType"] == "Tshirts").astype(float) * 2.5 if intent.occasion in ("date_night", "formal", "party") else 0.0
@@ -1480,16 +1668,33 @@ class VibeFitEngine:
                 [self._style_item_score(idx, intent, slot_name) * 3.0 for idx in p.index],
                 index=p.index,
             )
-            rank_score = color_bonus + venue_color_bonus + venue_pat_bonus + venue_season_bonus + solid_bonus + usage_bonus + beach_type_bonus + style_bonus - form_dist * 0.9 - print_penalty - tshirt_penalty - jeans_penalty
+            style_type_bonus = 0.0
+            if intent.style_vibe in STYLE_TYPE_AFFINITY:
+                affinity = STYLE_TYPE_AFFINITY[intent.style_vibe].get(slot_name, {})
+                style_type_bonus = p["articleType"].map(affinity).fillna(0.0) * 4.0
+            rank_score = color_bonus + venue_color_bonus + venue_pat_bonus + venue_season_bonus + venue_shoe_bonus + solid_bonus + usage_bonus + beach_type_bonus + style_bonus + style_type_bonus - form_dist * 0.9 - print_penalty - tshirt_penalty - jeans_penalty
             return p.assign(_r=rank_score).sort_values("_r", ascending=False).head(80).index.tolist()
 
         requested_onepiece_types = requested_by_slot.get("onepiece", set())
-        explicit_onepiece = bool(re.search(r"\b(?:dress|sundress|jumpsuit|one[- ]piece|swimsuit|cover[- ]?up)\b", query.lower()))
+        requested_anchor = requested_anchor_slot(query)
+        anchor_slot = intent.build_around if intent.build_around != "auto" else requested_anchor
+        explicit_onepiece = bool(re.search(
+            r"\b(?:dress|sundress|jumpsuit|one[- ]piece|swimsuit|cover[- ]?up|saree|sari|co[- ]?ords?|matching set)\b",
+            query.lower(),
+        ))
         use_onepiece = (
             intent.gender == "Women"
             and (
                 explicit_onepiece
-                or (intent.occasion in ("date_night", "party", "ethnic") and intent.venue != "restaurant")
+                or bool(requested_onepiece_types)
+                or intent.build_around == "onepiece"
+                or (
+                    intent.build_around == "auto"
+                    and not requested_by_slot.get("top")
+                    and not requested_by_slot.get("bottom")
+                    and intent.occasion in ("date_night", "party", "ethnic")
+                    and intent.venue != "restaurant"
+                )
             )
             and (
                 len(sub[sub["slot"] == "onepiece"]) >= 3
@@ -1543,9 +1748,59 @@ class VibeFitEngine:
             else:
                 slots_order = [("top", 0.30), ("bottom", 0.28), ("footwear", 0.24), ("accessory", 0.10), ("accessory", 0.08)]
 
+            if requested_by_slot.get("outerwear") or intent.build_around == "outerwear":
+                insert_at = 1 if slots_order and slots_order[0][0] in {"top", "onepiece"} else 0
+                slots_order.insert(insert_at, ("outerwear", 0.18))
+                accessory_slots = [i for i, (slot, _) in enumerate(slots_order) if slot == "accessory"]
+                if len(accessory_slots) > 1:
+                    slots_order.pop(accessory_slots[-1])
+
+            if anchor_slot:
+                anchor_at = next(
+                    (i for i, (slot, _) in enumerate(slots_order) if slot == anchor_slot),
+                    None,
+                )
+                if anchor_at is not None and anchor_at > 0:
+                    slots_order = slots_order[anchor_at:] + slots_order[:anchor_at]
+
             picked: List[int] = []
             spent = 0
             remaining = intent.budget_inr
+
+            def minimum_price(slot_name: str) -> Optional[int]:
+                candidates = self._apply_style_type_filter(
+                    strict_df[strict_df["slot"] == slot_name], intent, slot_name
+                )
+                wanted = requested_by_slot.get(slot_name)
+                if wanted:
+                    candidates = candidates[candidates["articleType"].isin(wanted)]
+                if slot_name == "accessory" and not requested_specific_accessory_types(query):
+                    candidates = candidates[candidates["articleType"].isin(
+                        self._accessory_types_for_context(intent, is_night)
+                    )]
+                if candidates.empty:
+                    return None
+                return int(candidates["price_inr"].min())
+
+            solemn_look = intent.venue in {
+                "funeral", "funeral_christian", "temple", "gurdwara_mosque"
+            }
+            include_accessory_min = (
+                minimum_price("accessory")
+                if intent.accessory_mode == "include" and not solemn_look
+                else None
+            )
+            minimum_core_total = sum(
+                min_price
+                for slot_name, _ in slots_order
+                if slot_name != "accessory"
+                if (min_price := minimum_price(slot_name)) is not None
+            )
+            if (
+                include_accessory_min is not None
+                and minimum_core_total + include_accessory_min > intent.budget_inr
+            ):
+                include_accessory_min = None
 
             for s_idx, (slot_name, share) in enumerate(slots_order):
                 is_last = (s_idx == len(slots_order) - 1)
@@ -1568,9 +1823,22 @@ class VibeFitEngine:
                     )
                     else 0
                 )
+                reserve_for_future_core = sum(
+                    min_price
+                    for next_slot, _ in slots_order[s_idx + 1:]
+                    if next_slot != "accessory"
+                    if (min_price := minimum_price(next_slot)) is not None
+                )
+                reserve_for_accessory = (
+                    include_accessory_min
+                    if slot_name != "accessory"
+                    and include_accessory_min is not None
+                    and any(next_slot == "accessory" for next_slot, _ in slots_order[s_idx + 1:])
+                    else 0
+                )
                 pool = slot_pool(
                     slot_name,
-                    max(0, remaining - reserve_for_streetwear_accessory),
+                    max(0, remaining - reserve_for_streetwear_accessory - reserve_for_future_core - reserve_for_accessory),
                     used_anchors,
                 )
                 if not pool:
@@ -1636,6 +1904,12 @@ class VibeFitEngine:
                     for p_i in picked:
                         avg_scores += self.score_pair_batch(p_i, pool)
                     avg_scores /= len(picked)
+                    affinity = STYLE_TYPE_AFFINITY.get(intent.style_vibe, {}).get(slot_name, {})
+                    if affinity:
+                        avg_scores += np.asarray([
+                            affinity.get(str(self.cat_df.loc[c, "articleType"]), 0.0) * 4.0
+                            for c in pool
+                        ], dtype=np.float32)
                     if intent.venue == "beach":
                         pair_style_bonus = np.asarray([
                             np.mean([self._beach_pair_bonus(p_i, c, night=is_night) for p_i in picked])
@@ -1674,7 +1948,10 @@ class VibeFitEngine:
                     if slot_name == "accessory" and not requested_by_slot.get("accessory"):
                         # Leave a slot empty when its best item has weak
                         # compatibility; accessories are optional, not filler.
-                        if float(np.max(avg_scores)) < 0.48:
+                        if (
+                            intent.accessory_mode != "include"
+                            and float(np.max(avg_scores)) < 0.48
+                        ):
                             continue
                     used_plats = {self.cat_df.loc[x, "platform"] for x in picked}
                     plat_bonus = np.array([0.035 if self.cat_df.loc[c, "platform"] not in used_plats else 0.0 for c in pool], dtype=np.float32)
@@ -1698,8 +1975,13 @@ class VibeFitEngine:
                 if requested_slot != "accessory"
             ):
                 continue
+            required_slots = {slot for slot, _ in slots_order if slot != "accessory"}
+            if not required_slots.issubset({str(self.slot_arr[index]) for index in picked}):
+                continue
+            if anchor_slot and anchor_slot not in {str(self.slot_arr[index]) for index in picked}:
+                continue
             specific_accessories = requested_specific_accessory_types(query)
-            if specific_accessories and not specific_accessories.issubset(
+            if not solemn_look and specific_accessories and not specific_accessories.issubset(
                 {str(self.cat_df.loc[index, "articleType"]) for index in picked}
             ):
                 continue
@@ -1759,15 +2041,24 @@ class VibeFitEngine:
         frame = frame[~frame["baseColour"].isin(banned_colors)]
         options = occ_rules.templates(rule, intent.gender)
         requested_by_slot = requested_types_by_slot(intent.raw_query)
+        requested_anchor = requested_anchor_slot(intent.raw_query)
+        anchor_slot = intent.build_around if intent.build_around != "auto" else requested_anchor
         requested_onepiece = requested_by_slot.get("onepiece")
-        if requested_onepiece and not any(
-            slot == "onepiece" for template in options for slot, _ in template
-        ):
+        has_requested_onepiece = any(
+            slot == "onepiece"
+            and (not requested_onepiece or bool(types & requested_onepiece))
+            for template in options
+            for slot, types in template
+        )
+        if (requested_onepiece or anchor_slot == "onepiece") and not has_requested_onepiece:
             # Occasion templates usually favour separates, but an explicit
             # request such as “a dress for Holi” must make the requested
             # one-piece the outfit anchor instead of silently returning a top.
             footwear_types = set(rule.get("footwear_types", ["Flats", "Sandals"]))
-            options = [[("onepiece", requested_onepiece), ("footwear", footwear_types)]]
+            onepiece_types = requested_onepiece or set(
+                frame.loc[frame["slot"] == "onepiece", "articleType"].dropna().astype(str)
+            )
+            options = [[("onepiece", onepiece_types), ("footwear", footwear_types)]]
         if requested_by_slot:
             updated_options = []
             for template in options:
@@ -1780,12 +2071,25 @@ class VibeFitEngine:
                         compatible = False
                         break
                     rewritten.append((slot, allowed_types))
+                if any(
+                    requested_slot != "accessory"
+                    and requested_slot not in {slot for slot, _ in template}
+                    for requested_slot in requested_by_slot
+                ):
+                    compatible = False
                 if compatible:
                     updated_options.append(rewritten)
             if updated_options:
                 options = updated_options
             elif any(slot != "accessory" for slot in requested_by_slot):
                 return []
+        if anchor_slot and anchor_slot != "accessory":
+            if not any(any(slot == anchor_slot for slot, _ in template) for template in options):
+                return []
+            options = [
+                sorted(template, key=lambda pair: pair[0] != anchor_slot)
+                for template in options
+            ]
         outfits: List[MoodBoardOutfit] = []
         used: set[int] = set()
         used_hero_colors: set[str] = set()
@@ -1794,6 +2098,41 @@ class VibeFitEngine:
             template = options[attempt % len(options)]
             picked: List[int] = []
             remaining = intent.budget_inr
+            solemn = rule.get("venue") in {
+                "funeral", "funeral_christian", "temple", "gurdwara_mosque"
+            } or rule.get("solemn", False)
+            accessory_types_requested = requested_specific_accessory_types(intent.raw_query)
+            accessory_frame = self._filter_by_occasion_rules(
+                frame, intent.occasion, str(rule.get("venue", intent.venue))
+            )
+            accessory_frame = accessory_frame[
+                (accessory_frame["slot"] == "accessory")
+                & (~accessory_frame["baseColour"].isin(banned_colors))
+            ]
+            if not accessory_types_requested:
+                accessory_frame = accessory_frame[
+                    accessory_frame["articleType"].isin(
+                        self._accessory_types_for_context(intent, False)
+                    )
+                ]
+            accessory_frame = self._apply_style_type_filter(accessory_frame, intent, "accessory")
+            include_accessory_min = (
+                int(accessory_frame["price_inr"].min())
+                if intent.accessory_mode == "include" and not solemn and not accessory_frame.empty
+                else None
+            )
+            min_template_total = sum(
+                int(pool["price_inr"].min())
+                for slot_name, slot_types in template
+                if len(pool := self._apply_style_type_filter(
+                    self._rule_pool(frame, rule, slot_name, slot_types), intent, slot_name
+                ))
+            )
+            if (
+                include_accessory_min is not None
+                and min_template_total + include_accessory_min > intent.budget_inr
+            ):
+                include_accessory_min = None
 
             for position, (slot, types) in enumerate(template):
                 pool = self._rule_pool(frame, rule, slot, types)
@@ -1805,6 +2144,11 @@ class VibeFitEngine:
                         frame, rule, next_slot, next_types
                     ))
                 )
+                if (
+                    include_accessory_min is not None
+                    and not any(next_slot == "accessory" for next_slot, _ in template[position + 1:])
+                ):
+                    reserve += include_accessory_min
                 pool = pool[pool["price_inr"] <= remaining - reserve]
                 fresh = pool[~pool.index.isin(used)]
                 if len(fresh):
@@ -1861,16 +2205,7 @@ class VibeFitEngine:
 
             # Add up to two compatible extras when the prompt or occasion
             # supports them. Funeral looks stay accessory-free.
-            solemn = rule.get("venue") in {"funeral", "funeral_christian"} or rule.get("solemn", False)
-            accessory_types_requested = requested_specific_accessory_types(intent.raw_query)
             if not solemn:
-                accessory_frame = self._filter_by_occasion_rules(
-                    frame, intent.occasion, str(rule.get("venue", intent.venue))
-                )
-                accessory_frame = accessory_frame[
-                    (accessory_frame["slot"] == "accessory")
-                    & (~accessory_frame["baseColour"].isin(banned_colors))
-                ]
                 if rule.get("colors"):
                     accessory_frame = accessory_frame[
                         accessory_frame["baseColour"].isin(rule["colors"])
@@ -1894,6 +2229,10 @@ class VibeFitEngine:
                         pool = pool[pool["articleType"].isin(remaining_types)]
                     elif accessory_types_requested:
                         break
+                    elif not accessory_types_requested:
+                        pool = pool[pool["articleType"].isin(
+                            self._accessory_types_for_context(intent, False)
+                        )]
                     pool = self._apply_style_type_filter(pool, intent, "accessory")
                     if pool.empty:
                         break
@@ -1907,17 +2246,24 @@ class VibeFitEngine:
                         for index in indices
                     ], dtype=np.float32)
                     combined = pair_scores + style_scores
-                    if not accessory_types_requested and float(np.max(combined)) < 0.48:
+                    if (
+                        not accessory_types_requested
+                        and intent.accessory_mode != "include"
+                        and float(np.max(combined)) < 0.48
+                    ):
                         break
                     choice = indices[int(np.argmax(combined))]
                     picked.append(choice)
                     remaining -= int(self.cat_df.loc[choice, "price_inr"])
                     used_types.add(str(self.cat_df.loc[choice, "articleType"]))
 
-            if accessory_types_requested and not accessory_types_requested.issubset(
+            if not solemn and accessory_types_requested and not accessory_types_requested.issubset(
                 {str(self.cat_df.loc[index, "articleType"]) for index in picked}
             ):
                 continue
+
+            if anchor_slot:
+                picked.sort(key=lambda index: str(self.slot_arr[index]) != anchor_slot)
 
             used.update(picked)
             cards = [self._row_to_card(index, base_url) for index in picked]
@@ -2003,10 +2349,8 @@ class VibeFitEngine:
         if not current_slot_ids or not locked_indices or rem_budget <= 0:
             return [int(self.cat_df.loc[i, "id"]) for i in locked_indices], rem_budget, []
 
-        current_gender = self.cat_df[
-            self.cat_df["catalogue_source"].eq("current")
-            & self.cat_df["gender"].isin([gender, "Unisex"])
-        ]
+        current_gender = self._gender_current_frame(gender)
+        current_gender = self._apply_gender_type_rules(current_gender, gender)
         strict_gender = self._filter_by_occasion_rules(current_gender, occasion, venue)
         if banned_colors:
             strict_gender = strict_gender[~strict_gender["baseColour"].isin(banned_colors)]

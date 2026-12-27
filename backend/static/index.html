@@ -320,6 +320,25 @@
     background: #fff; border: 1px solid var(--line); border-radius: 14px;
     padding: 12px; display: flex; justify-content: space-between; align-items: center;
   }
+  .mode-toggle { display:grid; grid-template-columns:1fr 1fr; gap:6px; background:#f3e8ed; padding:4px; border-radius:14px; margin:0 0 12px; }
+  .mode-toggle button { border:0; border-radius:11px; background:transparent; color:var(--muted); padding:10px 6px; min-height:44px; font-size:12px; font-weight:800; cursor:pointer; }
+  .mode-toggle button.active { color:var(--plum); background:white; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+  .build-section { margin:12px 0; padding:12px; border:1px solid var(--line); background:#fff; border-radius:16px; }
+  .build-section h2 { font-size:15px; margin:0 0 8px; color:var(--plum); }
+  .build-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+  .build-card { min-width:0; border:1px solid var(--line); border-radius:13px; background:#fff; padding:7px; display:flex; flex-direction:column; }
+  .build-card img { width:100%; height:130px; object-fit:contain; background:#fff; border-radius:8px; }
+  .build-card .cname { margin-top:6px; min-height:30px; }
+  .build-card button, .build-actions button { min-height:44px; border:1px solid #d8c9d1; border-radius:10px; background:#fff; color:var(--plum); font-weight:800; padding:8px 10px; cursor:pointer; }
+  .build-card button.selected { background:var(--plum); color:#fff; border-color:var(--plum); }
+  .build-actions { display:flex; flex-wrap:wrap; gap:7px; margin:10px 0; }
+  .build-summary { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
+  .build-warning { margin:7px 0; padding:9px 10px; border:1px solid #ecd8a8; border-radius:10px; background:#fff8e8; color:#6b4b00; font-size:11px; line-height:1.4; }
+  .build-edit { display:grid; grid-template-columns:1fr 1fr; gap:7px; }
+  .build-edit label { font-size:10px; color:var(--muted); font-weight:800; }
+  .build-edit select, .build-edit input { width:100%; height:42px; border:1px solid var(--line); border-radius:9px; background:#fff; color:var(--ink); padding:7px; font:inherit; font-size:12px; }
+  .empty-box { padding:16px; border:1px dashed #ccb9c3; border-radius:13px; color:var(--muted); font-size:12px; line-height:1.5; text-align:center; }
+  .tap-note { color:var(--muted); font-size:10.5px; line-height:1.4; }
 </style>
 </head>
 <body>
@@ -340,10 +359,15 @@
       <div class="status-line" id="healthBadge">Checking AI models…</div>
     </div>
 
+    <div class="mode-toggle" role="tablist" aria-label="Outfit building mode">
+      <button id="buildModeBtn" class="active" role="tab" aria-selected="true" onclick="setMode('build')">Build My Look</button>
+      <button id="boardsModeBtn" role="tab" aria-selected="false" onclick="setMode('boards')">Complete looks</button>
+    </div>
+
     <label class="sec"><span>Shopping For</span></label>
     <div class="seg">
-      <button id="gWomen" class="active" onclick="setGender('Women')">♀ Women</button>
-      <button id="gMen" onclick="setGender('Men')">♂ Men</button>
+      <button id="gWomen" aria-pressed="false" onclick="setGender('Women')">♀ Women</button>
+      <button id="gMen" aria-pressed="false" onclick="setGender('Men')">♂ Men</button>
     </div>
 
     <div id="trendsPanel" style="margin-top:16px;"></div>
@@ -361,8 +385,17 @@
     <label class="sec"><span>Preferred Color <span style="font-weight:500;color:var(--muted)">(Optional)</span></span></label>
     <div class="chips" id="colorChips"></div>
 
-    <button id="genBtn" class="cta" onclick="generateBoards()">✨ Generate 3 Mood Boards</button>
+    <button id="buildBtn" class="cta" onclick="startBuildLook()">✨ Find my item</button>
+    <button id="genBtn" class="cta hidden" onclick="generateBoards()">✨ Generate 3 Mood Boards</button>
     <p class="note" style="text-align:center;">Powered by your trained MobileNetV3-Small embeddings + NLP parser + FITB Compatibility MLP.</p>
+  </div>
+
+  <!-- STEPWISE BUILD MY LOOK -->
+  <div id="buildView" class="content hidden" aria-live="polite">
+    <div id="buildIntentPanel" class="build-section"></div>
+    <div id="buildAnchorPanel"></div>
+    <div id="buildPairingsPanel"></div>
+    <div id="buildCompletePanel"></div>
   </div>
 
   <!-- RESULTS VIEW -->
@@ -416,7 +449,8 @@ const VIBES = [
 const COLORS = ["Black","White","Navy Blue","Beige","Maroon","Olive","Brown","Pink"];
 
 let state = {
-  gender: "Women",
+  gender: null,
+  mode: "build",
   budget: 4000,
   color: null,
   lastResp: null,
@@ -424,7 +458,12 @@ let state = {
   feedbackSent: {},
   trendFeed: null,
   favs: JSON.parse(localStorage.getItem("vibefit_favs") || "[]"),
+  build: freshBuildState(),
 };
+
+function freshBuildState() {
+  return {intent:null, availableTypes:{}, anchor:null, anchorOptions:[], categories:[], picks:{}, skipped:[], accessoryMode:"auto", warnings:[], gaps:[], completed:null, undo:[], loading:false, error:null};
+}
 
 function init() {
   const vc = document.getElementById("vibeChips");
@@ -463,7 +502,19 @@ function setGender(g) {
   state.gender = g;
   document.getElementById("gWomen").classList.toggle("active", g === "Women");
   document.getElementById("gMen").classList.toggle("active", g === "Men");
+  document.getElementById("gWomen").setAttribute("aria-pressed", String(g === "Women"));
+  document.getElementById("gMen").setAttribute("aria-pressed", String(g === "Men"));
   renderTrends();
+}
+function setMode(mode) {
+  state.mode = mode;
+  document.getElementById("buildModeBtn").classList.toggle("active", mode === "build");
+  document.getElementById("boardsModeBtn").classList.toggle("active", mode === "boards");
+  document.getElementById("buildModeBtn").setAttribute("aria-selected", String(mode === "build"));
+  document.getElementById("boardsModeBtn").setAttribute("aria-selected", String(mode === "boards"));
+  document.getElementById("buildBtn").classList.toggle("hidden", mode !== "build");
+  document.getElementById("genBtn").classList.toggle("hidden", mode !== "boards");
+  document.getElementById("buildBtn").textContent = "✨ Find my item";
 }
 function displayTrendDate(isoDate) {
   const date = new Date(`${isoDate}T00:00:00Z`);
@@ -484,7 +535,7 @@ function renderTrends() {
   const panel = document.getElementById("trendsPanel");
   if (!state.trendFeed) return;
   const feed = state.trendFeed;
-  const trends = feed.trends.filter(trend => trend.gender === "All" || trend.gender === state.gender);
+  const trends = feed.trends.filter(trend => trend.gender === "All" || !state.gender || trend.gender === state.gender);
   panel.innerHTML = `
     <label class="sec" style="margin-top:0;">
       <span>Trending now</span>
@@ -517,8 +568,459 @@ function showToast(msg) {
 }
 function showHome() {
   document.getElementById("homeView").classList.remove("hidden");
+  document.getElementById("buildView").classList.add("hidden");
   document.getElementById("resultsView").classList.add("hidden");
   document.getElementById("backBtn").classList.add("hidden");
+}
+
+const BUILD_OCCASIONS = ["casual","date_night","ethnic","formal","party","smart_casual","sports"];
+const BUILD_VENUES = ["general","beach","hotel","rooftop","office","temple","gym","club","travel","restaurant","cafe","campus","wedding_hall","funeral","funeral_christian","haldi","mehendi","gurdwara_mosque","convocation","court","hospital","barbecue","holi","dinner","sangeet","navratri"];
+const BUILD_STYLES = ["bold","classy","ethnic","minimal","sporty","streetwear"];
+
+function showBuildView() {
+  document.getElementById("homeView").classList.add("hidden");
+  document.getElementById("resultsView").classList.add("hidden");
+  document.getElementById("buildView").classList.remove("hidden");
+  document.getElementById("backBtn").classList.remove("hidden");
+}
+
+async function startBuildLook() {
+  const query = document.getElementById("queryInput").value.trim();
+  if (!query) return showToast("Type the item you want to start with.");
+  const button = document.getElementById("buildBtn");
+  button.disabled = true;
+  button.textContent = "Understanding your request…";
+  state.build = freshBuildState();
+  state.build.query = query;
+  showBuildView();
+  renderBuildView();
+  try {
+    const promptBudget = extractPromptBudget(query);
+    const response = await fetch("/api/build-look/parse", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({query, gender:state.gender, budget_inr:promptBudget || state.budget, preferred_color:state.color}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not understand that request.");
+    state.build.intent = data.intent;
+    state.build.availableTypes = data.available_types_by_slot || {};
+    state.build.gaps = data.catalogue_gaps || [];
+    if (data.intent.gender) setGender(data.intent.gender);
+    state.budget = data.intent.budget_inr;
+    document.getElementById("budgetSlider").value = String(Math.min(50000, Math.max(1000, state.budget)));
+    updateBudget(state.budget);
+    renderBuildView();
+    if (data.needs_gender) return;
+    if (data.intent.anchor_slot) await loadAnchorProducts();
+  } catch (error) {
+    state.build.error = error.message;
+    renderBuildView();
+  } finally {
+    button.disabled = false;
+    button.textContent = "✨ Find my item";
+  }
+}
+
+function selectBuildGender(gender) {
+  if (!state.build.intent) return;
+  state.build.intent.gender = gender;
+  state.build.intent.gender_source = "selected";
+  setGender(gender);
+  state.build.availableTypes = {};
+  state.build.gaps = [];
+  if (state.build.anchor) {
+    refreshBuildPairings();
+  } else if (state.build.intent.anchor_slot) {
+    loadAnchorProducts();
+  } else {
+    loadBuildAvailability();
+  }
+}
+
+async function loadBuildAvailability() {
+  const b = state.build;
+  if (!b.intent) return;
+  b.loading = true; renderBuildView();
+  try {
+    const response = await fetch("/api/build-look/parse", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({query:b.intent.raw_query, gender:b.intent.gender, budget_inr:b.intent.budget_inr, preferred_color:b.intent.preferred_color, excluded_colors:b.intent.excluded_colors}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not load current categories.");
+    b.availableTypes = data.available_types_by_slot || {};
+    b.gaps = data.catalogue_gaps || [];
+    b.error = null;
+  } catch (error) { b.error = error.message; }
+  finally { b.loading = false; renderBuildView(); }
+}
+
+async function chooseBuildSlot(slot) {
+  const b = state.build;
+  if (!b.intent) return;
+  b.intent.anchor_slot = slot;
+  b.intent.anchor_article_types = [];
+  await loadAnchorProducts();
+}
+
+async function loadAnchorProducts() {
+  const b = state.build;
+  if (!b.intent || !b.intent.gender || !b.intent.anchor_slot) return;
+  b.loading = true; b.error = null; renderBuildView();
+  try {
+    const response = await fetch("/api/build-look/products", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({intent:b.intent, slot:b.intent.anchor_slot, article_types:b.intent.anchor_article_types, exclude_ids:[]}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not load matching products.");
+    b.anchorOptions = data.options || [];
+    b.gaps = data.catalogue_gaps || b.gaps;
+    b.error = data.options?.length ? null : (data.message || "No current products match these filters.");
+  } catch (error) { b.error = error.message; b.anchorOptions = []; }
+  finally { b.loading = false; renderBuildView(); }
+}
+
+function rememberBuildState() {
+  const b = state.build;
+  b.undo.push({anchor:b.anchor ? {...b.anchor} : null, picks:JSON.parse(JSON.stringify(b.picks)), skipped:[...(b.skipped || [])], accessoryMode:b.accessoryMode || "auto", completed:b.completed ? JSON.parse(JSON.stringify(b.completed)) : null});
+  if (b.undo.length > 30) b.undo.shift();
+}
+
+function undoBuild() {
+  const b = state.build;
+  const previous = b.undo.pop();
+  if (!previous) return showToast("There is nothing to undo yet.");
+  b.anchor = previous.anchor;
+  b.picks = previous.picks;
+  b.skipped = previous.skipped;
+  b.accessoryMode = previous.accessoryMode || "auto";
+  b.completed = previous.completed;
+  if (b.anchor) refreshBuildPairings();
+  else if (b.intent.gender && b.intent.anchor_slot) loadAnchorProducts();
+  else renderBuildView();
+}
+
+async function chooseBuildAnchor(id) {
+  const b = state.build;
+  const option = b.anchorOptions.find(value => value.item.id === id);
+  if (!option) return;
+  rememberBuildState();
+  b.anchor = option.item;
+  b.picks = {};
+  b.skipped = [];
+  b.completed = null;
+  await refreshBuildPairings();
+}
+
+async function chooseBuildPairing(key, id) {
+  const b = state.build;
+  const category = b.categories.find(value => value.key === key);
+  const option = category?.options.find(value => value.item.id === id);
+  if (!option) return;
+  rememberBuildState();
+  b.picks[key] = option.item;
+  b.skipped = (b.skipped || []).filter(value => value !== key);
+  b.completed = null;
+  await refreshBuildPairings();
+}
+
+function setBuildAccessoryMode(mode) {
+  state.build.accessoryMode = mode === "include" ? "include" : "auto";
+  renderBuildView();
+}
+
+function removeBuildPick(key) {
+  const b = state.build;
+  rememberBuildState();
+  if (key === "anchor") {
+    b.anchor = null; b.picks = {}; b.categories = []; b.skipped = []; b.completed = null;
+    renderBuildView();
+    return;
+  }
+  delete b.picks[key];
+  b.completed = null;
+  refreshBuildPairings();
+}
+
+function changeBuildAnchor() {
+  const b=state.build;
+  rememberBuildState();
+  b.anchor=null;
+  b.picks={};
+  b.skipped=[];
+  b.categories=[];
+  b.completed=null;
+  loadAnchorProducts();
+}
+
+async function skipBuildCategory(key) {
+  const b = state.build;
+  rememberBuildState();
+  delete b.picks[key];
+  b.skipped = [...new Set([...(b.skipped || []), key])];
+  b.completed = null;
+  await refreshBuildPairings();
+}
+
+async function refreshBuildPairings() {
+  const b = state.build;
+  if (!b.intent || !b.anchor) return renderBuildView();
+  b.loading = true; b.error = null; renderBuildView();
+  const selectedIds = [b.anchor.id, ...Object.values(b.picks).map(item => item.id)];
+  try {
+    const response = await fetch("/api/build-look/pairings", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({intent:b.intent, anchor_id:b.anchor.id, selected_ids:selectedIds}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not refresh pairings.");
+    b.categories = data.categories || [];
+    b.warnings = data.warnings || [];
+    b.gaps = data.catalogue_gaps || [];
+  } catch (error) { b.error = error.message; }
+  finally { b.loading = false; renderBuildView(); }
+}
+
+function applyBuildEdits() {
+  const b = state.build;
+  if (!b.intent) return;
+  const occasion = document.getElementById("buildOccasion")?.value;
+  const venue = document.getElementById("buildVenue")?.value;
+  const style = document.getElementById("buildStyle")?.value;
+  const color = document.getElementById("buildColor")?.value;
+  const itemType = document.getElementById("buildItemType")?.value;
+  const budget = Number(document.getElementById("buildBudget")?.value || b.intent.budget_inr);
+  const excluded = (document.getElementById("buildExcluded")?.value || "").split(",").map(v => v.trim()).filter(Boolean);
+  const occasionDetails = {
+    casual:[2,["casual","smart_casual"]],
+    date_night:[4,["party","smart_casual","formal"]],
+    ethnic:[4,["ethnic","party"]],
+    formal:[5,["formal","smart_casual"]],
+    party:[4,["party","smart_casual"]],
+    smart_casual:[3,["smart_casual","casual"]],
+    sports:[1,["sports","casual"]],
+  };
+  if (occasion !== b.intent.occasion && occasionDetails[occasion]) {
+    b.intent.formality_target = occasionDetails[occasion][0];
+    b.intent.allowed_usages = occasionDetails[occasion][1];
+  }
+  b.intent.occasion = occasion;
+  b.intent.venue = venue;
+  b.intent.style_vibe = style;
+  b.intent.preferred_color = color || null;
+  b.intent.budget_inr = Math.min(50000, Math.max(500, budget));
+  b.intent.excluded_colors = excluded;
+  if (itemType) {
+    const [slot, article] = itemType.split("::");
+    const unchanged = slot===b.intent.anchor_slot && b.intent.anchor_article_types?.length===1 && b.intent.anchor_article_types[0]===article;
+    if (!unchanged) {
+      b.intent.anchor_slot = slot;
+      b.intent.anchor_article_types = [article];
+      b.anchor = null;
+      b.picks = {};
+      b.skipped = [];
+    }
+  }
+  state.budget = b.intent.budget_inr;
+  updateBudget(state.budget);
+  b.completed = null;
+  if (b.anchor) refreshBuildPairings();
+  else if (b.intent.gender && b.intent.anchor_slot) loadAnchorProducts();
+  else renderBuildView();
+}
+
+async function completeBuildLook() {
+  const b = state.build;
+  if (!b.anchor || !b.intent) return;
+  rememberBuildState();
+  b.loading = true; b.error = null; renderBuildView();
+  try {
+    const response = await fetch("/api/build-look/complete", {
+      method:"POST", headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({intent:b.intent, anchor_id:b.anchor.id, selected_ids:[b.anchor.id,...Object.values(b.picks).map(item => item.id)], accessory_mode:b.accessoryMode || "auto", skip_categories:b.skipped || []}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.detail || "Could not complete this look.");
+    b.completed = data;
+    b.warnings = data.warnings || [];
+  } catch (error) { b.error = error.message; }
+  finally { b.loading = false; renderBuildView(); }
+}
+
+function removeCompletedItem(id) {
+  const b = state.build;
+  if (b.anchor?.id === id) return removeBuildPick("anchor");
+  const selectedKey = Object.keys(b.picks).find(key => b.picks[key].id === id);
+  if (selectedKey) return removeBuildPick(selectedKey);
+  const added = b.completed?.added_items?.find(item => item.id === id);
+  if (added) {
+    const category = b.categories.find(value => value.slot === added.slot && (!value.article_type || value.article_type === added.article_type));
+    if (category) {
+      rememberBuildState();
+      b.skipped = [...new Set([...(b.skipped || []), category.key])];
+      b.completed = null;
+      refreshBuildPairings();
+    }
+  }
+}
+
+function startBuildAgain() {
+  state.build = freshBuildState();
+  state.gender = null;
+  setGender(null);
+  state.budget = 4000;
+  document.getElementById("budgetSlider").value = "4000";
+  updateBudget(4000);
+  state.color = null;
+  document.getElementById("queryInput").value = "";
+  showHome();
+  setMode("build");
+  document.getElementById("queryInput").focus();
+}
+
+function saveBuildLook() {
+  const b = state.build;
+  if (!b.anchor) return showToast("Choose an item before saving your look.");
+  const itemKey = (b.completed?.selected_items || [b.anchor, ...Object.values(b.picks)]).map(item => item.id).sort((a,b)=>a-b).join("-");
+  const saved = {
+    key:"build-"+itemKey, type:"build", title:`${b.intent.occasion.replaceAll("_"," ")} • Build My Look`,
+    intent:b.intent, anchor:b.anchor, picks:b.picks, skipped:b.skipped || [], completed:b.completed,
+    accessoryMode:b.accessoryMode || "auto",
+    items:b.completed?.selected_items || [b.anchor,...Object.values(b.picks)], total:b.completed?.total_inr || [b.anchor,...Object.values(b.picks)].reduce((sum,item)=>sum+item.price_inr,0),
+  };
+  state.favs = [saved,...state.favs.filter(item => item.key !== saved.key)];
+  localStorage.setItem("vibefit_favs", JSON.stringify(state.favs));
+  updateFavCount();
+  showToast("Look saved on this device.");
+}
+
+function labelSlot(slot) {
+  return ({top:"Top",bottom:"Bottom",footwear:"Footwear",outerwear:"Outerwear",onepiece:"One-piece",accessory:"Accessory"})[slot] || slot;
+}
+
+function buildItemCard(option, selectCall, selected=false) {
+  const item=option.item;
+  return `<article class="build-card">
+    <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">
+    ${item.is_new?`<span class="new-badge">New</span>`:""}
+    <div class="cname">${escapeHtml(item.name)}</div>
+    <div class="csub">${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>
+    ${item.item_only_note?`<div class="tap-note">${escapeHtml(item.item_only_note)}</div>`:""}
+    <div class="reason">${escapeHtml(option.reason || "")}</div>
+    ${item.buy_url?`<a class="tap-note" style="margin:2px 0 6px;" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a>`:""}
+    <button class="${selected?'selected':''}" onclick="${selectCall}">${selected?"Selected":"Choose item"}</button>
+  </article>`;
+}
+
+function renderBuildView() {
+  const b=state.build;
+  const panel=document.getElementById("buildIntentPanel");
+  const anchorPanel=document.getElementById("buildAnchorPanel");
+  const pairingsPanel=document.getElementById("buildPairingsPanel");
+  const completePanel=document.getElementById("buildCompletePanel");
+  if (!b.intent) {
+    panel.innerHTML=`<div class="empty-box">Describe one item and your occasion. Example: “I need a blue shirt for a beach walk, under ₹3,000.”</div>`;
+    anchorPanel.innerHTML=pairingsPanel.innerHTML=completePanel.innerHTML="";
+    return;
+  }
+  const i=b.intent;
+  const anchorDesc=i.anchor_article_types?.length ? i.anchor_article_types.join(" / ") : (i.anchor_slot ? labelSlot(i.anchor_slot) : "Choose an item type");
+  const fields = `<div class="build-summary">
+    <span class="itag">${i.gender?escapeHtml(i.gender):"Gender needed"}</span>
+    <span class="itag">${escapeHtml(anchorDesc)}</span>
+    <span class="itag">${escapeHtml(i.occasion.replaceAll("_"," "))}</span>
+    ${i.venue!=="general"?`<span class="itag">${escapeHtml(i.venue.replaceAll("_"," "))}</span>`:""}
+    ${i.preferred_color?`<span class="itag">${escapeHtml(i.preferred_color)}</span>`:""}
+    ${i.excluded_colors?.map(color=>`<span class="itag">No ${escapeHtml(color)}</span>`).join("")||""}
+    <span class="itag">≤ ₹${Number(i.budget_inr).toLocaleString("en-IN")}</span>
+    <span class="itag">${escapeHtml(i.style_vibe)}</span>
+  </div>`;
+  const genderQuestion = !i.gender ? `<div class="build-warning"><strong>One quick question:</strong> Are you shopping for Men or Women?<div class="build-actions"><button onclick="selectBuildGender('Men')">Men</button><button onclick="selectBuildGender('Women')">Women</button></div></div>` : `<div class="build-actions"><button onclick="selectBuildGender('Men')" class="${i.gender==='Men'?'selected':''}">Men</button><button onclick="selectBuildGender('Women')" class="${i.gender==='Women'?'selected':''}">Women</button></div>`;
+  const colorOptions=["",...COLORS,"Cream","Grey","Tan","Mint","Teal","Purple","Red","Yellow","Orange","Lavender","Off White","Charcoal"];
+  const availableItemTypes=Object.entries(b.availableTypes||{}).flatMap(([slot,types])=>slot==="accessory"?types.map(type=>[slot,type]):types.map(type=>[slot,type]));
+  for (const article of i.anchor_article_types||[]) {
+    if (i.anchor_slot && !availableItemTypes.some(([slot,type])=>slot===i.anchor_slot&&type===article)) availableItemTypes.push([i.anchor_slot,article]);
+  }
+  const selectedItemType=(i.anchor_article_types?.length===1&&i.anchor_slot)?`${i.anchor_slot}::${i.anchor_article_types[0]}`:"";
+  const itemTypeOptions=availableItemTypes.map(([slot,type])=>`<option value="${escapeHtml(`${slot}::${type}`)}" ${selectedItemType===`${slot}::${type}`?'selected':''}>${escapeHtml(type)} · ${escapeHtml(labelSlot(slot))}</option>`).join("");
+  const selectOptions=(values,current,formatter=x=>x)=>values.map(value=>`<option value="${escapeHtml(value)}" ${value===current?'selected':''}>${escapeHtml(formatter(value))}</option>`).join("");
+  panel.innerHTML=`<h2>Looking for: ${escapeHtml(anchorDesc)}</h2>
+    <div class="tap-note">Parsed from your request. Correct any field before choosing products.</div>
+    ${fields}${genderQuestion}
+    <div class="build-edit">
+      <label>Start item type<select id="buildItemType" onchange="applyBuildEdits()"><option value="" ${selectedItemType?'':'selected'}>${i.anchor_article_types?.length>1?`Parsed: ${escapeHtml(anchorDesc)}`:"Choose a catalogue type"}</option>${itemTypeOptions}</select></label>
+      <label>Occasion<select id="buildOccasion" onchange="applyBuildEdits()">${selectOptions(BUILD_OCCASIONS,i.occasion,x=>x.replaceAll("_"," "))}</select></label>
+      <label>Venue<select id="buildVenue" onchange="applyBuildEdits()">${selectOptions(BUILD_VENUES,i.venue,x=>x.replaceAll("_"," "))}</select></label>
+      <label>Style<select id="buildStyle" onchange="applyBuildEdits()">${selectOptions(BUILD_STYLES,i.style_vibe)}</select></label>
+      <label>Preferred colour<select id="buildColor" onchange="applyBuildEdits()">${selectOptions([...new Set(colorOptions)],i.preferred_color||"",x=>x||"Any")}</select></label>
+      <label>Budget (₹)<input id="buildBudget" type="number" min="500" max="50000" step="100" value="${i.budget_inr}" onchange="applyBuildEdits()"></label>
+      <label>Avoid colours<input id="buildExcluded" type="text" value="${escapeHtml((i.excluded_colors||[]).join(", "))}" placeholder="e.g. Black, Pink" onchange="applyBuildEdits()"></label>
+    </div>
+    ${b.loading?`<div class="empty-box" style="margin-top:10px;">Loading current products and matching categories…</div>`:""}
+    ${b.error?`<div class="build-warning">${escapeHtml(b.error)} <button onclick="${b.anchor?'refreshBuildPairings()':'loadAnchorProducts()'}">Try again</button></div>`:""}`;
+
+  if (!i.gender) {
+    anchorPanel.innerHTML=`<div class="empty-box">Choose Men or Women to see the matching current collection.</div>`;
+  } else if (!i.anchor_slot) {
+    const available=Object.entries(b.availableTypes||{}).filter(([slot,types])=>slot!=="accessory"&&types?.length);
+    anchorPanel.innerHTML=`<section class="build-section"><h2>Pick the item to start with</h2><div class="tap-note">The request did not name one clear starting item. Choose a category; products still come only from the current catalogue.</div><div class="build-actions">${available.map(([slot])=>`<button onclick="chooseBuildSlot('${slot}')">${escapeHtml(labelSlot(slot))}</button>`).join("")}</div>${available.length?"":"<div class='empty-box'>No current product categories are available for this gender.</div>"}</section>`;
+  } else if (!b.anchor) {
+    anchorPanel.innerHTML=`<section class="build-section"><h2>Choose your ${escapeHtml(anchorDesc.toLowerCase())}</h2><div class="tap-note">Up to five current products, best match first.</div>${b.loading?"":b.anchorOptions.length?`<div class="build-grid">${b.anchorOptions.map(option=>buildItemCard(option,`chooseBuildAnchor(${option.item.id})`)).join("")}</div>`:`<div class="empty-box">${escapeHtml(b.error||"No current products fit these filters. Increase the budget or clear a filter.")}</div>`}</section>`;
+  } else {
+    const anchorOption={item:b.anchor,reason:"Your chosen starting item."};
+    anchorPanel.innerHTML=`<section class="build-section"><h2>Your starting item</h2><div class="build-grid">${buildItemCard(anchorOption,"showToast('This item is selected.')",true)}</div><div class="build-actions"><button onclick="changeBuildAnchor()">Change starting item</button><button onclick="undoBuild()">Undo</button><button onclick="startBuildAgain()">Start again</button></div></section>`;
+  }
+
+  const selectedItems=b.anchor?[b.anchor,...Object.values(b.picks)]:[];
+  const selectedTotal=selectedItems.reduce((sum,item)=>sum+Number(item.price_inr||0),0);
+  const pickedSummary=selectedItems.map(item=>`<span class="itag">${escapeHtml(item.article_type)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</span>`).join("");
+  if (!b.anchor) {
+    pairingsPanel.innerHTML="";
+  } else {
+    pairingsPanel.innerHTML=`<section class="build-section"><h2>Pair it with</h2>
+      <div class="tap-note">Choose one per category or skip it. Suggestions refresh against all items you have selected.</div>
+      <div class="build-summary">${pickedSummary}<span class="itag">Total: Est. ₹${selectedTotal.toLocaleString("en-IN")}</span></div>
+      <div style="margin:10px 0 4px;font-size:11px;font-weight:800;">Accessories</div>
+      <div class="build-actions" role="group" aria-label="Accessory recommendations">
+        <button class="pill-btn ${(b.accessoryMode||"auto")==="auto"?"selected":""}" aria-pressed="${(b.accessoryMode||"auto")==="auto"}" onclick="setBuildAccessoryMode('auto')">Auto · 0–2</button>
+        <button class="pill-btn ${(b.accessoryMode||"auto")==="include"?"selected":""}" aria-pressed="${(b.accessoryMode||"auto")==="include"}" onclick="setBuildAccessoryMode('include')">Include · up to 2</button>
+      </div>
+      <div class="tap-note">Only compatible current accessories are added; their estimated prices count toward the budget.</div>
+      ${b.warnings.map(warning=>`<div class="build-warning">${escapeHtml(warning)}</div>`).join("")}
+      ${b.categories.map(category=>{
+        const selected=b.picks[category.key];
+        const skipped=(b.skipped||[]).includes(category.key);
+        const selectedHtml=selected?`<div class="build-warning">Selected: <strong>${escapeHtml(selected.name)}</strong> · Est. ₹${Number(selected.price_inr).toLocaleString("en-IN")} <button onclick="removeBuildPick('${escapeHtml(category.key)}')">Remove</button></div>`:"";
+        const options=category.options?.length?`<div class="build-grid">${category.options.map(option=>buildItemCard(option,`chooseBuildPairing('${escapeHtml(category.key)}',${option.item.id})`,selected?.id===option.item.id)).join("")}</div>`:"";
+        return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><strong>${escapeHtml(category.title)}</strong><button class="pill-btn" onclick="${skipped?`unskipBuildCategory('${escapeHtml(category.key)}')`:`skipBuildCategory('${escapeHtml(category.key)}')`}">${skipped?"Add options":"Skip"}</button></div>
+          ${selectedHtml}${skipped?`<div class="tap-note">Skipped. Complete my look will leave this category empty.</div>`:options||`<div class="empty-box">${escapeHtml(category.unavailable_reason||"No matching current items fit this category and budget.")}</div>`}
+        </div>`;
+      }).join("")}
+      ${b.gaps?.length?`<div class="tap-note" style="margin-top:10px;"><strong>Not in this catalogue:</strong> ${escapeHtml(b.gaps.join(", "))}</div>`:""}
+      <div class="build-actions"><button class="cta" style="margin:0;flex:1;" onclick="completeBuildLook()" ${b.loading?"disabled":""}>✨ Complete my look</button><button onclick="undoBuild()">Undo</button><button onclick="saveBuildLook()">Save</button></div>
+    </section>`;
+  }
+
+  if (b.completed) {
+    const completed=b.completed;
+    completePanel.innerHTML=`<section class="build-section"><h2>Your complete look</h2><div class="tap-note">${escapeHtml(completed.message)} Current catalogue prices are estimates; store buttons open searches.</div><div class="build-grid">${completed.selected_items.map(item=>`<article class="build-card"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy"><div class="cname">${escapeHtml(item.name)}</div><div class="csub">${escapeHtml(item.article_type)} · ${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>${item.is_new?`<span class="new-badge">New</span>`:""}<a class="buy-btn ${platformBadgeClass(item.platform)}" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a><button style="margin-top:6px;" onclick="removeCompletedItem(${item.id})">Remove</button></article>`).join("")}</div>
+      <div style="margin-top:10px;font-weight:900;color:var(--plum);">Total: Estimated ₹${Number(completed.total_inr).toLocaleString("en-IN")}</div>
+      ${completed.missing_categories?.length?`<div class="build-warning">Could not fill: ${escapeHtml(completed.missing_categories.join(", "))}. Add matching current products or raise the budget.</div>`:""}
+      ${completed.warnings?.map(warning=>`<div class="build-warning">${escapeHtml(warning)}</div>`).join("")||""}
+      <div class="build-actions"><button onclick="saveBuildLook()">Save look</button><button onclick="startBuildAgain()">Start again</button></div>
+    </section>`;
+  } else {
+    completePanel.innerHTML="";
+  }
+}
+
+async function unskipBuildCategory(key) {
+  const b=state.build;
+  rememberBuildState();
+  b.skipped=(b.skipped||[]).filter(value=>value!==key);
+  await refreshBuildPairings();
 }
 
 function extractPromptBudget(q) {
@@ -547,6 +1049,25 @@ function extractOutfitCount(q) {
 async function generateBoards() {
   const q = document.getElementById("queryInput").value.trim();
   if (!q) return showToast("Please type what outfit you need!");
+  if (!state.gender) {
+    try {
+      const parsedResponse = await fetch("/api/build-look/parse", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({query:q, budget_inr:extractPromptBudget(q)||state.budget, preferred_color:state.color}),
+      });
+      const parsed = await parsedResponse.json().catch(() => ({}));
+      if (!parsedResponse.ok) throw new Error(parsed.detail || "Could not parse gender.");
+      if (!parsed.intent?.gender) {
+        showToast("Choose Men or Women above, or include it in your request.");
+        document.getElementById("gWomen").focus();
+        return;
+      }
+      setGender(parsed.intent.gender);
+    } catch (error) {
+      showToast("Could not check the request: " + error.message);
+      return;
+    }
+  }
   let nOutfits = 3;
   try {
     nOutfits = extractOutfitCount(q);
@@ -682,7 +1203,7 @@ function renderResults() {
           <div>${paletteDots}</div>
         </div>
         <div style="text-align:right;">
-          <div style="font-size:18px;font-weight:900;color:var(--plum);">₹${outfit.total_inr.toLocaleString("en-IN")}</div>
+          <div style="font-size:18px;font-weight:900;color:var(--plum);">${items.some(item=>item.price_is_estimate)?"Est. ":""}₹${outfit.total_inr.toLocaleString("en-IN")}</div>
           <div title="Catalogue and styling compatibility score; not a probability of satisfaction." style="font-size:10px;font-weight:700;color:${outfit.within_budget?'var(--ok)':'var(--warn)'};">Style fit ${outfit.match_score.toFixed(0)}/100 • ${outfit.within_budget ? 'In Budget' : 'Slightly Over'}</div>
         </div>
       </div>
@@ -704,12 +1225,12 @@ function renderResults() {
               <span style="font-size:10px;color:#666;font-weight:600;">${item.article_type}</span>
             </div>
             <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</div>
-            <div style="font-size:11.5px;font-weight:800;color:var(--plum);">₹${item.price_inr.toLocaleString("en-IN")} • ${item.base_color}</div>
+            <div style="font-size:11.5px;font-weight:800;color:var(--plum);">${item.price_is_estimate?"Est. ":""}₹${item.price_inr.toLocaleString("en-IN")} • ${item.base_color}</div>
             ${item.item_only_note ? `<div style="font-size:9.5px;color:#9b5b00;font-weight:600;">${item.item_only_note}</div>` : ""}
           </div>
           <div style="display:flex;flex-direction:column;gap:5px;">
             <button class="swap-btn" style="padding:5px 9px;" onclick="openSwap('${item.slot}', ${item.id})">⇄ Swap</button>
-            <a class="buy-btn ${platformBadgeClass(item.platform)}" style="padding:5px 9px;justify-content:center;" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener">Buy ↗</a>
+            <a class="buy-btn ${platformBadgeClass(item.platform)}" style="padding:5px 9px;justify-content:center;" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener">${item.link_kind==="store_search"?"Search":"Buy"} ↗</a>
           </div>
         </div>
       `).join("")}
@@ -849,12 +1370,34 @@ function openFavs() {
     <div class="fav-item">
       <div>
         <div style="font-weight:800;font-size:13px;text-transform:capitalize;">${escapeHtml(f.title)}</div>
-        <div style="font-size:11.5px;color:var(--muted);">₹${f.total.toLocaleString("en-IN")} • Style fit ${f.score.toFixed(0)}/100 • ${f.platforms}</div>
+        <div style="font-size:11.5px;color:var(--muted);">${f.type==="build"?`${f.items.length} items`: `Style fit ${Number(f.score||0).toFixed(0)}/100`} • Estimated ₹${Number(f.total||0).toLocaleString("en-IN")}</div>
       </div>
-      <button class="pill-btn" onclick="state.favs.splice(${i},1);localStorage.setItem('vibefit_favs',JSON.stringify(state.favs));updateFavCount();openFavs();">Delete</button>
+      <div style="display:flex;gap:5px;"><button class="pill-btn" onclick="${f.type==="build"?`openSavedBuild(${i})`:`showToast('This saved board summary cannot be reopened.')`}">${f.type==="build"?"Open":"Saved"}</button><button class="pill-btn" onclick="deleteFav(${i})">Delete</button></div>
     </div>
   `).join("") : `<p style="color:var(--muted);text-align:center;padding:24px 0;">No saved mood boards yet.</p>`;
   document.getElementById("favBackdrop").classList.remove("hidden");
+}
+function deleteFav(index) {
+  state.favs.splice(index,1);
+  localStorage.setItem("vibefit_favs",JSON.stringify(state.favs));
+  updateFavCount();
+  openFavs();
+}
+function openSavedBuild(index) {
+  const saved=state.favs[index];
+  if (!saved || saved.type!=="build") return;
+  state.build=freshBuildState();
+  state.build.intent=saved.intent;
+  state.build.anchor=saved.anchor;
+  state.build.picks=saved.picks||{};
+  state.build.skipped=saved.skipped||[];
+  state.build.accessoryMode=saved.accessoryMode||"auto";
+  state.build.completed=saved.completed||null;
+  if (saved.intent?.gender) setGender(saved.intent.gender);
+  closeFavs();
+  showBuildView();
+  renderBuildView();
+  if (state.build.anchor) refreshBuildPairings();
 }
 function closeFavs() { document.getElementById("favBackdrop").classList.add("hidden"); }
 function escapeHtml(s) {

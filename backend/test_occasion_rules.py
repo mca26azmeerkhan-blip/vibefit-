@@ -84,6 +84,20 @@ class OccasionRulesTests(unittest.TestCase):
         self.assertTrue(outfits)
         self.assertEqual(outfits[0].items[0].article_type, "Kurtas")
 
+    def test_temple_and_gurdwara_looks_stay_accessory_free(self):
+        for query, gender in (("temple puja", "Women"), ("gurdwara visit", "Men")):
+            with self.subTest(query=query):
+                _, outfits = self.engine.recommend(
+                    query,
+                    "http://localhost:8000",
+                    gender_override=gender,
+                    budget_override=5000,
+                    n_outfits=1,
+                    accessory_mode="include",
+                )
+                self.assertTrue(outfits)
+                self.assertNotIn("accessory", {item.slot for item in outfits[0].items})
+
     def test_color_exclusions_and_vague_queries(self):
         self.assertEqual(extract_color("no black, preferably blue"), "Blue")
         intent, outfits = self.recommend("funeral, no black")

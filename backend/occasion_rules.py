@@ -48,7 +48,7 @@ def excluded_colors(query: str, keywords: dict[str, str]) -> set[str]:
     lower = query.lower()
     # Handle single ("no black") and multi-color clauses ("without white and pink", "no black, grey or brown")
     clauses = re.findall(
-        r"\b(?:no|not|without|avoid|don'?t want|except)\s+([^.;!?]+)",
+        r"\b(?:no|not|without|avoid|exclude(?:d)?|leave out|don'?t want|except)\s+([^.;!?]+)",
         lower,
     )
     for clause in clauses:

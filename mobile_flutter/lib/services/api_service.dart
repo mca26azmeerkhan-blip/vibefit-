@@ -127,6 +127,8 @@ class ApiService {
     required int budgetInr,
     String? preferredColor,
     int nOutfits = 3,
+    String accessoryMode = 'auto',
+    String buildAround = 'auto',
   }) async {
     final resp = await http
         .post(
@@ -139,6 +141,8 @@ class ApiService {
             if (preferredColor != null && preferredColor.isNotEmpty)
               'preferred_color': preferredColor,
             'n_outfits': nOutfits,
+            'accessory_mode': accessoryMode,
+            'build_around': buildAround,
           }),
         )
         .timeout(const Duration(seconds: 45));
@@ -187,6 +191,112 @@ class ApiService {
     return (data['candidates'] as List)
         .map((e) => SwapCandidate.fromJson(e as Map<String, dynamic>))
         .toList();
+  }
+
+  Future<BuildLookParseResult> parseBuildLook({
+    required String query,
+    String? gender,
+    int? budgetInr,
+    String? preferredColor,
+    List<String> excludedColors = const [],
+  }) async {
+    final response = await http
+        .post(
+          _endpoint('/api/build-look/parse'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'query': query,
+            if (gender != null) 'gender': gender,
+            if (budgetInr != null) 'budget_inr': budgetInr,
+            if (preferredColor != null) 'preferred_color': preferredColor,
+            'excluded_colors': excludedColors,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception('Could not understand this request: ${_errorMessage(response)}');
+    }
+    return BuildLookParseResult.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<BuildLookProducts> buildLookProducts({
+    required BuildLookIntent intent,
+    required String slot,
+    List<String> articleTypes = const [],
+    List<int> excludeIds = const [],
+  }) async {
+    final response = await http
+        .post(
+          _endpoint('/api/build-look/products'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'intent': intent.toJson(),
+            'slot': slot,
+            'article_types': articleTypes,
+            'exclude_ids': excludeIds,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception('Could not load matching products: ${_errorMessage(response)}');
+    }
+    return BuildLookProducts.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<BuildLookPairings> buildLookPairings({
+    required BuildLookIntent intent,
+    required int anchorId,
+    required List<int> selectedIds,
+  }) async {
+    final response = await http
+        .post(
+          _endpoint('/api/build-look/pairings'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'intent': intent.toJson(),
+            'anchor_id': anchorId,
+            'selected_ids': selectedIds,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode != 200) {
+      throw Exception('Could not refresh pairings: ${_errorMessage(response)}');
+    }
+    return BuildLookPairings.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<CompletedBuildLook> completeBuildLook({
+    required BuildLookIntent intent,
+    required int anchorId,
+    required List<int> selectedIds,
+    required List<String> skipCategories,
+    String accessoryMode = 'auto',
+  }) async {
+    final response = await http
+        .post(
+          _endpoint('/api/build-look/complete'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({
+            'intent': intent.toJson(),
+            'anchor_id': anchorId,
+            'selected_ids': selectedIds,
+            'skip_categories': skipCategories,
+            'accessory_mode': accessoryMode,
+          }),
+        )
+        .timeout(const Duration(seconds: 45));
+    if (response.statusCode != 200) {
+      throw Exception('Could not complete this look: ${_errorMessage(response)}');
+    }
+    return CompletedBuildLook.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
   }
 
   Future<void> submitLookFeedback({
