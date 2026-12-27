@@ -139,6 +139,138 @@ class BuildLookCatalogueTests(unittest.TestCase):
         self.assertEqual(option.item.link_kind, "store_search")
         self.assertIn("google.com/search", option.item.buy_url)
 
+    def test_womens_catalogue_types_are_not_reported_missing_from_the_active_subset(self):
+        examples = [
+            ("Tshirts", "top"), ("Heels", "footwear"), ("Flats", "footwear"),
+            ("Watches", "accessory"), ("Sunglasses", "accessory"),
+            ("Belts", "accessory"), ("Bangle", "accessory"),
+        ]
+        full = self.engine.cat_df[
+            self.engine.cat_df["gender"].isin(["Women", "Unisex"])
+        ]
+        active = self.engine.cat_df[
+            self.engine.cat_df["catalogue_source"].eq("current")
+            & self.engine.cat_df["gender"].isin(["Women", "Unisex"])
+        ]
+        for article, slot in examples:
+            with self.subTest(article=article):
+                self.assertTrue(full["articleType"].eq(article).any())
+                self.assertFalse(active["articleType"].eq(article).any())
+                self.assertEqual(self.service._gaps("Women", {slot: {article}}), [])
+                intent = self.parse(f"women's {article} for a party", "Women")
+                response = self.service.products(intent, slot, [article], [])
+                self.assertNotIn(self.service._article_label(article).title(), response.catalogue_gaps)
+                if not response.options:
+                    self.assertEqual(response.message, "No match for your occasion or budget.")
+
+    def test_mens_catalogue_types_are_not_reported_missing_from_the_active_subset(self):
+        examples = [
+            ("Watches", "accessory"), ("Shorts", "bottom"), ("Jackets", "outerwear"),
+            ("Belts", "accessory"), ("Kurtas", "top"), ("Sunglasses", "accessory"),
+        ]
+        full = self.engine.cat_df[
+            self.engine.cat_df["gender"].isin(["Men", "Unisex"])
+        ]
+        active = self.engine.cat_df[
+            self.engine.cat_df["catalogue_source"].eq("current")
+            & self.engine.cat_df["gender"].isin(["Men", "Unisex"])
+        ]
+        for article, slot in examples:
+            with self.subTest(article=article):
+                self.assertTrue(full["articleType"].eq(article).any())
+                self.assertFalse(active["articleType"].eq(article).any())
+                self.assertEqual(self.service._gaps("Men", {slot: {article}}), [])
+                intent = self.parse(f"men's {article} for college", "Men")
+                response = self.service.products(intent, slot, [article], [])
+                self.assertNotIn(self.service._article_label(article).title(), response.catalogue_gaps)
+                if not response.options:
+                    self.assertEqual(response.message, "No match for your occasion or budget.")
+
+    def test_catalogue_gaps_are_scoped_to_the_requested_item_and_pairings(self):
+        intent = self.parse("women's skirt for a party", "Women")
+        self.assertEqual(self.service.parse(
+            BuildLookParseRequest(query="women's outfit for a party", gender="Women")
+        ).catalogue_gaps, [])
+        skirt = self.service.products(intent, "bottom", ["Skirts"], []).options[0].item
+        pairings = self.service.pairings(intent, skirt.id, [skirt.id])
+        relevant_titles = {category.title for category in pairings.categories}
+        self.assertTrue(set(pairings.catalogue_gaps).issubset(relevant_titles))
+        self.assertNotIn("Watches", pairings.catalogue_gaps)
+        self.assertNotIn("Jackets", pairings.catalogue_gaps)
+
+    def test_six_older_catalogue_types_fall_back_after_active_collection_is_checked(self):
+        examples = [
+            ("Women", "Tshirts", "top", "T-shirt", "casual wear"),
+            ("Women", "Heels", "footwear", "heels", "a party"),
+            ("Women", "Watches", "accessory", "watch", "casual wear"),
+            ("Men", "Watches", "accessory", "watch", "casual wear"),
+            ("Men", "Shorts", "bottom", "shorts", "casual wear"),
+            ("Men", "Kurtas", "top", "kurta", "shaadi"),
+        ]
+        for gender, article, slot, prompt_type, occasion in examples:
+            with self.subTest(gender=gender, article=article):
+                audience = self.engine.cat_df["gender"].isin([gender, "Unisex"])
+                current_rows = self.engine.cat_df[
+                    self.engine.cat_df["catalogue_source"].eq("current")
+                    & audience
+                    & self.engine.cat_df["articleType"].eq(article)
+                ]
+                self.assertTrue(current_rows.empty, f"{article} unexpectedly exists in active collection")
+                intent = self.parse(f"{gender.lower()}'s {prompt_type} for {occasion}", gender)
+                response = self.service.products(intent, slot, [article], [])
+                self.assertTrue(response.options, response.message)
+                self.assertTrue(all(option.item.article_type == article for option in response.options))
+                self.assertTrue(all(option.item.is_older_catalogue for option in response.options))
+                self.assertTrue(all(option.item.price_is_estimate for option in response.options))
+
+    def test_matching_active_products_prevent_mixing_in_older_rows(self):
+        intent = self.parse("men's shirt for college", "Men")
+        response = self.service.products(intent, "top", ["Shirts"], [])
+        self.assertTrue(response.options)
+        self.assertTrue(all(not option.item.is_older_catalogue for option in response.options))
+
+    def test_pairings_and_complete_look_use_older_accessory_fallback(self):
+        intent = self.parse("men's shirt for college", "Men", budget=50000)
+        shirt = self.service.products(intent, "top", ["Shirts"], []).options[0].item
+        pairings = self.service.pairings(intent, shirt.id, [shirt.id])
+        watch = next(category for category in pairings.categories if category.key == "accessory:Watches")
+        self.assertTrue(watch.options)
+        self.assertTrue(all(option.item.is_older_catalogue for option in watch.options))
+
+        skipped = [category.key for category in pairings.categories if category.key != "accessory:Watches"]
+        with patch.object(self.engine, "score_pair_batch", return_value=np.array([0.9], dtype=np.float32)):
+            complete = self.service.complete(CompleteBuildLookRequest(
+                intent=intent,
+                anchor_id=shirt.id,
+                selected_ids=[shirt.id],
+                skip_categories=skipped,
+                accessory_mode="include",
+            ))
+        added_watch = next(item for item in complete.added_items if item.article_type == "Watches")
+        self.assertTrue(added_watch.is_older_catalogue)
+        self.assertTrue(added_watch.price_is_estimate)
+
+    def test_swap_uses_older_catalogue_when_active_bottoms_are_excluded(self):
+        active_men = self.engine.cat_df[
+            self.engine.cat_df["catalogue_source"].eq("current")
+            & self.engine.cat_df["gender"].isin(["Men", "Unisex"])
+        ]
+        jeans_id = int(active_men[active_men["articleType"].eq("Jeans")].iloc[0].id)
+        shirt_id = int(active_men[active_men["articleType"].eq("Shirts")].iloc[0].id)
+        active_bottom_ids = [
+            int(value) for value in active_men.loc[active_men["slot"].eq("bottom"), "id"]
+        ]
+        _, _, candidates = self.engine.swap_item(
+            gender="Men", occasion="casual", venue="general",
+            allowed_usages=["casual", "smart_casual", "formal", "sports"],
+            formality_target=2, budget_inr=50000,
+            outfit_item_ids=[jeans_id, shirt_id], slot_to_swap="bottom",
+            exclude_ids=active_bottom_ids, top_k=5, base_url="http://localhost:8000",
+        )
+        self.assertTrue(candidates)
+        self.assertTrue(all(candidate.item.is_older_catalogue for candidate in candidates))
+        self.assertTrue(all(candidate.item.price_is_estimate for candidate in candidates))
+
     def test_pair_scores_consult_every_selected_item(self):
         intent = self.parse("men's shirt for college", "Men")
         current = self.engine.cat_df[self.engine.cat_df.id.isin(list(self.engine.current_item_ids))]

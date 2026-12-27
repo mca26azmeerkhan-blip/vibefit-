@@ -108,34 +108,62 @@ class BuildLookService:
         self.rules = engine.pairing_rules
 
     def _ensure_current(self) -> None:
-        if self.engine.current_catalogue_error:
-            raise HTTPException(status_code=503, detail="The current catalogue and embeddings are out of step. Repair the current product snapshot before building a look.")
-        if not self.engine.current_item_ids:
-            raise HTTPException(status_code=503, detail="The current product collection is empty. Add real products before building a look.")
+        if self.engine.cat_df.empty:
+            raise HTTPException(status_code=503, detail="No catalogue products are available to build a look.")
 
     def _raw_current(self) -> pd.DataFrame:
         return self.engine.cat_df[self.engine.cat_df["catalogue_source"].eq("current")]
 
     def _available_by_slot(self, gender: Optional[str]) -> dict[str, list[str]]:
-        frame = self._raw_current()
+        frame = self.engine.cat_df
         if gender:
-            frame = self.engine._gender_current_frame(gender)
+            frame = self.engine._gender_full_frame(gender)
             frame = self.engine._apply_gender_type_rules(frame, gender)
         return {
             str(slot): sorted(group["articleType"].dropna().astype(str).unique().tolist())
             for slot, group in frame.groupby("slot", dropna=True)
         }
 
-    def _gaps(self, gender: str) -> list[str]:
-        current = self.engine._gender_current_frame(gender)
-        current = self.engine._apply_gender_type_rules(current, gender)
-        available = set(current["articleType"].dropna().astype(str))
-        gaps = []
-        for slot, types in self.rules.get("gender_allowed_types", {}).get(gender, {}).items():
-            for article in types:
-                if article not in available:
-                    gaps.append(f"{article} ({slot})")
-        return sorted(set(gaps))
+    def _gaps(
+        self,
+        gender: str,
+        relevant_types_by_slot: Optional[dict[str, set[str]]] = None,
+    ) -> list[str]:
+        """Report only absent types, checking the full gender + Unisex catalogue.
+
+        The active/current collection is a smaller recommendation pool. It must
+        not be used as the source of truth for whether a product type exists.
+        """
+        full_catalogue = self.engine.cat_df[
+            self.engine.cat_df["gender"].isin([gender, "Unisex"])
+        ]
+        allowed_by_slot = self.rules.get("gender_allowed_types", {}).get(gender, {})
+        scoped = relevant_types_by_slot is not None
+        types_by_slot = relevant_types_by_slot or allowed_by_slot
+        gaps: set[str] = set()
+        slot_labels = {
+            "top": "Tops", "bottom": "Bottoms", "footwear": "Footwear",
+            "outerwear": "Outerwear", "onepiece": "One-piece", "accessory": "Accessories",
+        }
+        for slot, requested_types in types_by_slot.items():
+            article_types = set(requested_types) or set(allowed_by_slot.get(slot, []))
+            if not article_types:
+                continue
+            available = full_catalogue[
+                full_catalogue["slot"].eq(slot)
+                & full_catalogue["articleType"].isin(article_types)
+            ]
+            if not available.empty:
+                continue
+            if scoped:
+                if len(article_types) == 1:
+                    article = next(iter(article_types))
+                    gaps.add(self._article_label(article).title())
+                else:
+                    gaps.add(slot_labels.get(slot, slot.title()))
+            else:
+                gaps.update(self._article_label(article).title() for article in article_types)
+        return sorted(gaps)
 
     def parse(self, request: BuildLookParseRequest) -> BuildLookParseResponse:
         self._ensure_current()
@@ -200,7 +228,11 @@ class BuildLookService:
             budget_inr=parsed.budget_inr,
             season=season,
         )
-        gaps = self._gaps(gender) if gender else []
+        relevant_types = (
+            {anchor_slot: set(asked.get(anchor_slot, set()))}
+            if gender and anchor_slot else None
+        )
+        gaps = self._gaps(gender, relevant_types) if gender and relevant_types else []
         return BuildLookParseResponse(
             intent=intent,
             needs_gender=gender is None,
@@ -234,7 +266,7 @@ class BuildLookService:
         explicit = self._prompt_types(intent)
         if allow_anchor_exception:
             explicit.update(self._explicit_types(intent))
-        frame = self.engine._gender_current_frame(gender, explicit)
+        frame = self.engine._gender_full_frame(gender, explicit)
         frame = self.engine._apply_gender_type_rules(frame, gender, explicit)
         night = bool(re.search(r"\b(?:night|evening|sunset|after dark)\b", intent.raw_query.lower()))
         frame = self.engine._filter_by_occasion_rules(frame, intent.occasion, intent.venue, night=night)
@@ -277,8 +309,8 @@ class BuildLookService:
         result = []
         for item_id in ids:
             idx = self.engine.id_to_idx.get(int(item_id))
-            if idx is None or item_id not in self.engine.current_item_ids:
-                raise HTTPException(status_code=404, detail=f"Current product {item_id} was not found.")
+            if idx is None:
+                raise HTTPException(status_code=404, detail=f"Product {item_id} was not found.")
             result.append(idx)
         return result
 
@@ -372,6 +404,13 @@ class BuildLookService:
         frame = frame[frame["price_inr"] <= remaining]
         if frame.empty:
             return []
+        # Prefer the active collection only after every requested filter has
+        # been applied. Fall back to legacy rows only when it has no match;
+        # never blend older rows into a non-empty active result set.
+        current = frame[frame["catalogue_source"].eq("current")]
+        frame = current if not current.empty else frame[frame["catalogue_source"].eq("legacy")]
+        if frame.empty:
+            return []
         indexed = frame.index.tolist()
         ranked = sorted(
             indexed,
@@ -388,7 +427,7 @@ class BuildLookService:
         ]
 
     def products(self, intent: BuildLookIntent, slot: PairCategory, article_types: list[str], exclude_ids: list[int]) -> BuildLookProductResponse:
-        self._require_gender(intent)
+        gender = self._require_gender(intent)
         requested_types = set(article_types)
         if slot == intent.anchor_slot and not requested_types:
             requested_types = set(intent.anchor_article_types)
@@ -396,11 +435,15 @@ class BuildLookService:
             intent, slot, [], article_types=requested_types or None,
             exclude_ids=set(exclude_ids), top_k=5,
         )
+        relevant_types = {slot: requested_types}
+        gaps = self._gaps(gender, relevant_types)
         message = None
         if not options:
-            requested_label = ", ".join(sorted(requested_types)) if requested_types else slot
-            message = f"No current {requested_label} fits these occasion, colour and budget filters. Increase the budget, clear a filter, or choose another type."
-        return BuildLookProductResponse(slot=slot, options=options, message=message, catalogue_gaps=self._gaps(intent.gender))
+            message = (
+                f"The full catalogue has no match for {', '.join(gaps).lower()}."
+                if gaps else "No match for your occasion or budget."
+            )
+        return BuildLookProductResponse(slot=slot, options=options, message=message, catalogue_gaps=gaps)
 
     def _pairing_plan(self, anchor_idx: int, intent: BuildLookIntent) -> list[tuple[str, Optional[str]]]:
         gender = self._require_gender(intent)
@@ -442,6 +485,9 @@ class BuildLookService:
             raise HTTPException(status_code=422, detail="A look can contain at most two accessories.")
         anchor_idx = self.engine.id_to_idx[anchor_id]
         base_frame = self._eligible_frame(intent)
+        full_gender_frame = self.engine.cat_df[
+            self.engine.cat_df["gender"].isin([gender, "Unisex"])
+        ]
         plan = self._pairing_plan(anchor_idx, intent)
         anchor_article = str(self.engine.cat_df.loc[anchor_idx, "articleType"])
         article_type_rules = self.rules.get("article_pairing_types", {}).get(anchor_article, {})
@@ -464,15 +510,21 @@ class BuildLookService:
                 article_types=set(pairing_types) if pairing_types and not article_type else None,
                 exclude_ids=set(selected_ids), top_k=5,
             )
-            available_any = base_frame[(base_frame["slot"] == slot) & base_frame["articleType"].isin(type_pool)]
-            title = article_type or {"top": "Tops", "bottom": "Bottoms", "footwear": "Footwear", "outerwear": "Outerwear", "onepiece": "One-piece"}.get(slot, slot.title())
+            full_available_any = full_gender_frame[
+                full_gender_frame["slot"].eq(slot)
+                & full_gender_frame["articleType"].isin(type_pool)
+            ]
+            title = (
+                self._article_label(article_type).title()
+                if article_type
+                else {"top": "Tops", "bottom": "Bottoms", "footwear": "Footwear", "outerwear": "Outerwear", "onepiece": "One-piece"}.get(slot, slot.title())
+            )
             missing_reason = None
-            if available_any.empty:
-                missing_reason = f"No {title.lower()} are in the current catalogue for this gender and occasion."
+            if full_available_any.empty:
+                missing_reason = f"The full catalogue has no match for {title.lower()}."
                 gaps.append(title)
             elif not options:
-                remaining = max(0, intent.budget_inr - sum(int(self.engine.cat_df.loc[i, "price_inr"]) for i in selected_indices))
-                missing_reason = f"No {title.lower()} fit the remaining budget of ₹{remaining} or the active filters."
+                missing_reason = "No match for your occasion or budget."
             categories.append(BuildLookPairingCategory(
                 key=key,
                 title=title,
@@ -518,7 +570,7 @@ class BuildLookService:
             total_inr=total,
             remaining_budget_inr=max(0, intent.budget_inr - total),
             warnings=list(dict.fromkeys(warnings)),
-            catalogue_gaps=sorted(set(gaps + self._gaps(gender))),
+            catalogue_gaps=sorted(set(gaps)),
         )
 
     def pairings(self, intent: BuildLookIntent, anchor_id: int, selected_ids: list[int]) -> BuildLookPairingsResponse:
@@ -577,7 +629,7 @@ class BuildLookService:
         warnings = list(pairs.warnings)
         if total > intent.budget_inr:
             warnings.append("The items you selected already exceed the budget. Your picks were kept; remove or change an item to get back within budget.")
-        message = "Your picks are kept. Suitable empty categories were filled." if added_ids else "Your picks are kept. No additional current items fit all active rules and budget."
+        message = "Your picks are kept. Suitable empty categories were filled." if added_ids else "Your picks are kept. No additional items fit all active rules and budget."
         return CompleteBuildLookResponse(
             selected_items=[self._card(idx) for idx in final_indices],
             added_items=[self._card(self.engine.id_to_idx[item_id]) for item_id in added_ids],

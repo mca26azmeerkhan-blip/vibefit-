@@ -16,6 +16,7 @@ class ProductCard {
   final String imageUrl;
   final String? itemOnlyNote;
   final bool isNew;
+  final bool isOlderCatalogue;
   final bool priceIsEstimate;
   final String linkKind;
   final List<String> styleTags;
@@ -39,6 +40,7 @@ class ProductCard {
     required this.imageUrl,
     this.itemOnlyNote,
     this.isNew = false,
+    this.isOlderCatalogue = false,
     this.priceIsEstimate = false,
     this.linkKind = 'product',
     this.styleTags = const [],
@@ -63,6 +65,7 @@ class ProductCard {
         imageUrl: j['image_url'] as String,
         itemOnlyNote: j['item_only_note'] as String?,
         isNew: (j['is_new'] as bool?) ?? false,
+        isOlderCatalogue: (j['is_older_catalogue'] as bool?) ?? false,
         priceIsEstimate: (j['price_is_estimate'] as bool?) ?? false,
         linkKind: (j['link_kind'] as String?) ?? 'product',
         styleTags: List<String>.from((j['style_tags'] as List?) ?? const []),
@@ -87,6 +90,7 @@ class ProductCard {
         'image_url': imageUrl,
         'item_only_note': itemOnlyNote,
         'is_new': isNew,
+        'is_older_catalogue': isOlderCatalogue,
         'style_tags': styleTags,
         'source_checked_at': sourceCheckedAt,
         'price_is_estimate': priceIsEstimate,

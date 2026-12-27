@@ -86,6 +86,7 @@ class ProductCard(BaseModel):
     image_url: str
     item_only_note: Optional[str] = None
     is_new: bool = False
+    is_older_catalogue: bool = False
     style_tags: List[str] = Field(default_factory=list)
     source_checked_at: Optional[str] = None
     price_is_estimate: bool = False

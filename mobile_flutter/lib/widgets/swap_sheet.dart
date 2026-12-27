@@ -129,7 +129,7 @@ class SwapSheet extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  '₹${currentItem.priceInr} • ${currentItem.platform}',
+                                  'Est. ₹${currentItem.priceInr} • ${currentItem.platform}',
                                   style: TextStyle(
                                     color: Colors.brown.shade700,
                                     fontSize: 11,
@@ -308,6 +308,17 @@ class SwapSheet extends StatelessWidget {
                       ),
                     ),
                   ],
+                  if (item.isOlderCatalogue) ...[
+                    const SizedBox(height: 5),
+                    const Text(
+                      'Older catalogue',
+                      style: TextStyle(
+                        color: Color(0xFF75645A),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 4),
                   Text(
                     '${item.platform} • ${item.baseColor}',
@@ -332,7 +343,7 @@ class SwapSheet extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          '₹${item.priceInr} · look ₹${candidate.newTotalInr}',
+                          'Est. ₹${item.priceInr} · look est. ₹${candidate.newTotalInr}',
                           style: const TextStyle(
                             color: Color(0xFF6D2045),
                             fontSize: 12,

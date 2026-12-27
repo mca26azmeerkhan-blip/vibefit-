@@ -805,6 +805,29 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   ),
                 ),
               ),
+            if (item.isOlderCatalogue)
+              Positioned(
+                top: 7,
+                right: 7,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF75645A),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Older catalogue',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
             // Tiny store color pill
             Positioned(
               bottom: 6,
@@ -930,6 +953,27 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                         ),
                         child: const Text(
                           'New',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 8.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (item.isOlderCatalogue) ...[
+                      const SizedBox(width: 5),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF75645A),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Text(
+                          'Older catalogue',
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 8.5,

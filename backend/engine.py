@@ -732,24 +732,39 @@ class VibeFitEngine:
             return set(by_slot.get(slot, []))
         return {article for values in by_slot.values() for article in values}
 
-    def _gender_current_frame(
-        self, gender: str, explicit_types_by_slot: Optional[Dict[str, set[str]]] = None
+    def _gender_catalogue_frame(
+        self,
+        frame: pd.DataFrame,
+        gender: str,
+        explicit_types_by_slot: Optional[Dict[str, set[str]]] = None,
     ) -> pd.DataFrame:
-        """Keep a user's gender selection strict, except for a type they named."""
+        """Apply audience and explicit-item rules to a chosen catalogue tier."""
         explicit_types_by_slot = explicit_types_by_slot or {}
-        current = self.cat_df[self.cat_df["catalogue_source"].eq("current")]
-        same_audience = current["gender"].isin([gender, "Unisex"])
+        same_audience = frame["gender"].isin([gender, "Unisex"])
         allowed_types = self._gender_allowed_types(gender)
-        explicitly_named_outside_list = pd.Series(False, index=current.index)
+        explicitly_named_outside_list = pd.Series(False, index=frame.index)
         for slot, types in explicit_types_by_slot.items():
             if not types:
                 continue
             outside_list = set(types) - self._gender_allowed_types(gender, slot)
             if outside_list:
                 explicitly_named_outside_list |= (
-                    current["slot"].eq(slot) & current["articleType"].isin(outside_list)
+                    frame["slot"].eq(slot) & frame["articleType"].isin(outside_list)
                 )
-        return current[same_audience | explicitly_named_outside_list]
+        return frame[same_audience | explicitly_named_outside_list]
+
+    def _gender_current_frame(
+        self, gender: str, explicit_types_by_slot: Optional[Dict[str, set[str]]] = None
+    ) -> pd.DataFrame:
+        """Keep a user's gender selection strict within the active collection."""
+        current = self.cat_df[self.cat_df["catalogue_source"].eq("current")]
+        return self._gender_catalogue_frame(current, gender, explicit_types_by_slot)
+
+    def _gender_full_frame(
+        self, gender: str, explicit_types_by_slot: Optional[Dict[str, set[str]]] = None
+    ) -> pd.DataFrame:
+        """Keep gender rules strict across active and legacy catalogue rows."""
+        return self._gender_catalogue_frame(self.cat_df, gender, explicit_types_by_slot)
 
     def _apply_gender_type_rules(
         self,
@@ -1309,9 +1324,10 @@ class VibeFitEngine:
             image_url=image_url,
             item_only_note=item_note,
             is_new=is_new,
+            is_older_catalogue=not is_current,
             style_tags=style_tags,
             source_checked_at=(str(r.get("source_checked_at", "")).strip() or None),
-            price_is_estimate=is_current,
+            price_is_estimate=True,
             link_kind="store_search" if is_current else "product",
         )
 
@@ -2349,60 +2365,64 @@ class VibeFitEngine:
         if not current_slot_ids or not locked_indices or rem_budget <= 0:
             return [int(self.cat_df.loc[i, "id"]) for i in locked_indices], rem_budget, []
 
-        current_gender = self._gender_current_frame(gender)
-        current_gender = self._apply_gender_type_rules(current_gender, gender)
-        strict_gender = self._filter_by_occasion_rules(current_gender, occasion, venue)
-        if banned_colors:
-            strict_gender = strict_gender[~strict_gender["baseColour"].isin(banned_colors)]
-        cands_df = strict_gender[
-            (strict_gender["slot"] == slot_to_swap)
-            & (strict_gender["usage"].isin(allowed_usages))
-            & (strict_gender["price_inr"] <= rem_budget)
-            & (~strict_gender["id"].isin(banned))
-        ]
-        if len(cands_df) < top_k:
-            cands_df = strict_gender[
+        gender_catalogue = self._gender_full_frame(gender)
+        gender_catalogue = self._apply_gender_type_rules(gender_catalogue, gender)
+        active_gender = gender_catalogue[gender_catalogue["catalogue_source"].eq("current")]
+        older_gender = gender_catalogue[gender_catalogue["catalogue_source"].eq("legacy")]
+
+        def candidates_in(source_frame: pd.DataFrame) -> pd.DataFrame:
+            strict_gender = self._filter_by_occasion_rules(source_frame, occasion, venue)
+            if banned_colors:
+                strict_gender = strict_gender[~strict_gender["baseColour"].isin(banned_colors)]
+            candidates = strict_gender[
                 (strict_gender["slot"] == slot_to_swap)
+                & (strict_gender["usage"].isin(allowed_usages))
                 & (strict_gender["price_inr"] <= rem_budget)
                 & (~strict_gender["id"].isin(banned))
             ]
-        if venue == "beach" and slot_to_swap == "accessory":
-            locked_accessory_types = {
-                str(self.cat_df.loc[idx, "articleType"])
-                for idx in locked_indices
-                if self.slot_arr[idx] == "accessory"
-            }
-            alternate_type = cands_df[~cands_df["articleType"].isin(locked_accessory_types)]
-            if len(alternate_type):
-                cands_df = alternate_type
+            if len(candidates) < top_k:
+                candidates = strict_gender[
+                    (strict_gender["slot"] == slot_to_swap)
+                    & (strict_gender["price_inr"] <= rem_budget)
+                    & (~strict_gender["id"].isin(banned))
+                ]
+            if venue == "beach" and slot_to_swap == "accessory":
+                locked_accessory_types = {
+                    str(self.cat_df.loc[idx, "articleType"])
+                    for idx in locked_indices
+                    if self.slot_arr[idx] == "accessory"
+                }
+                alternate_type = candidates[~candidates["articleType"].isin(locked_accessory_types)]
+                if len(alternate_type):
+                    candidates = alternate_type
 
-        rule = occ_rules.RULES.get(venue)
-        if rule:
-            rule_types: set[str] = set()
-            for template in occ_rules.templates(rule, gender):
-                for slot, types in template:
-                    if slot == slot_to_swap:
-                        rule_types.update(types)
-            rule_frame = current_gender
-            if banned_colors:
-                rule_frame = rule_frame[~rule_frame["baseColour"].isin(banned_colors)]
-            cands_df = self._rule_pool(
-                rule_frame,
-                rule,
-                slot_to_swap,
-                rule_types,
-            )
-            cands_df = cands_df[
-                (cands_df["price_inr"] <= rem_budget)
-                & (~cands_df["id"].isin(banned))
-            ]
+            rule = occ_rules.RULES.get(venue)
+            if rule:
+                rule_types: set[str] = set()
+                for template in occ_rules.templates(rule, gender):
+                    for rule_slot, types in template:
+                        if rule_slot == slot_to_swap:
+                            rule_types.update(types)
+                rule_frame = source_frame
+                if banned_colors:
+                    rule_frame = rule_frame[~rule_frame["baseColour"].isin(banned_colors)]
+                candidates = self._rule_pool(rule_frame, rule, slot_to_swap, rule_types)
+                candidates = candidates[
+                    (candidates["price_inr"] <= rem_budget)
+                    & (~candidates["id"].isin(banned))
+                ]
 
-        if style_vibe == "streetwear":
-            style_types = self._streetwear_types_for_slot(slot_to_swap)
-            if style_types:
-                styled_candidates = cands_df[cands_df["articleType"].isin(style_types)]
-                if not styled_candidates.empty:
-                    cands_df = styled_candidates
+            if style_vibe == "streetwear":
+                style_types = self._streetwear_types_for_slot(slot_to_swap)
+                if style_types:
+                    styled_candidates = candidates[candidates["articleType"].isin(style_types)]
+                    if not styled_candidates.empty:
+                        candidates = styled_candidates
+            return candidates
+
+        cands_df = candidates_in(active_gender)
+        if cands_df.empty:
+            cands_df = candidates_in(older_gender)
 
         pool = cands_df.copy()
         pool["_fd"] = (pool["formality"] - formality_target).abs()

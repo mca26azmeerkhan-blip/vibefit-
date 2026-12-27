@@ -647,6 +647,14 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
               ),
               if (item.isNew)
                 const Text('New', style: TextStyle(color: Colors.green, fontWeight: FontWeight.w800)),
+              if (item.isOlderCatalogue)
+                const Text(
+                  'Older catalogue',
+                  style: TextStyle(
+                    color: Colors.brown,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
               Text('${item.baseColor} · Est. ₹${item.priceInr}',
@@ -894,7 +902,7 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text('Choose your ${_intent!.anchorArticleTypes.join(' / ')}', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
           if (_loading && _anchorOptions.isEmpty) const LinearProgressIndicator(),
-          if (_anchorOptions.isEmpty && !_loading) Text(_error ?? 'No current products match these filters.'),
+          if (_anchorOptions.isEmpty && !_loading) Text(_error ?? 'No products match these filters.'),
           _productRow(_anchorOptions, (option) => _productCard(option, () => _chooseAnchor(option.item))),
         ]),
       ),
@@ -926,7 +934,7 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
               if (selection.isNotEmpty) setState(() => _accessoryMode = selection.first);
             },
           ),
-          const Text('Only compatible current accessories are added; their estimated prices count toward the budget.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+          const Text('Compatible newer accessories are preferred; older catalogue items can fill a category when no newer match passes the filters. Estimated prices count toward the budget.', style: TextStyle(fontSize: 12, color: Colors.black54)),
           ...pairs.warnings.map((warning) => _warning(warning)),
           ...pairs.categories.map((category) {
             final picked = _picks[category.key];
@@ -948,7 +956,7 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
                 if (skipped)
                   const Text('Skipped. Complete my look will leave this category empty.', style: TextStyle(color: Colors.black54))
                 else if (category.options.isEmpty)
-                  Text(category.unavailableReason ?? 'No matching current products fit this category and budget.', style: const TextStyle(color: Colors.black54))
+                  Text(category.unavailableReason ?? 'No matching products fit this category and budget.', style: const TextStyle(color: Colors.black54))
                 else
                   _productRow(category.options, (option) => _productCard(option, () => _choosePair(category.key, option.item), chosen: picked?.id == option.item.id)),
               ]),
@@ -993,7 +1001,10 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
             contentPadding: EdgeInsets.zero,
             leading: SizedBox(width: 54, height: 62, child: ProductImage(imageUrl: item.imageUrl, semanticLabel: item.name)),
             title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
-            subtitle: Text('${item.articleType} · Est. ₹${item.priceInr}'),
+            subtitle: Text(
+              '${item.isOlderCatalogue ? 'Older catalogue · ' : ''}'
+              '${item.articleType} · Est. ₹${item.priceInr}',
+            ),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               IconButton(tooltip: 'Search ${item.platform}', onPressed: () => _openStore(item), icon: const Icon(Icons.open_in_new)),
               IconButton(tooltip: 'Remove item', onPressed: () => _removeCompletedItem(item), icon: const Icon(Icons.delete_outline)),

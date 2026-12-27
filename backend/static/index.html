@@ -904,6 +904,7 @@ function buildItemCard(option, selectCall, selected=false) {
   return `<article class="build-card">
     <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">
     ${item.is_new?`<span class="new-badge">New</span>`:""}
+    ${item.is_older_catalogue?`<span class="new-badge" style="background:#75645a;">Older catalogue</span>`:""}
     <div class="cname">${escapeHtml(item.name)}</div>
     <div class="csub">${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>
     ${item.item_only_note?`<div class="tap-note">${escapeHtml(item.item_only_note)}</div>`:""}
@@ -957,16 +958,16 @@ function renderBuildView() {
       <label>Budget (₹)<input id="buildBudget" type="number" min="500" max="50000" step="100" value="${i.budget_inr}" onchange="applyBuildEdits()"></label>
       <label>Avoid colours<input id="buildExcluded" type="text" value="${escapeHtml((i.excluded_colors||[]).join(", "))}" placeholder="e.g. Black, Pink" onchange="applyBuildEdits()"></label>
     </div>
-    ${b.loading?`<div class="empty-box" style="margin-top:10px;">Loading current products and matching categories…</div>`:""}
+    ${b.loading?`<div class="empty-box" style="margin-top:10px;">Searching the newer collection, then older catalogue matches where needed…</div>`:""}
     ${b.error?`<div class="build-warning">${escapeHtml(b.error)} <button onclick="${b.anchor?'refreshBuildPairings()':'loadAnchorProducts()'}">Try again</button></div>`:""}`;
 
   if (!i.gender) {
-    anchorPanel.innerHTML=`<div class="empty-box">Choose Men or Women to see the matching current collection.</div>`;
+    anchorPanel.innerHTML=`<div class="empty-box">Choose Men or Women to see matching products.</div>`;
   } else if (!i.anchor_slot) {
     const available=Object.entries(b.availableTypes||{}).filter(([slot,types])=>slot!=="accessory"&&types?.length);
-    anchorPanel.innerHTML=`<section class="build-section"><h2>Pick the item to start with</h2><div class="tap-note">The request did not name one clear starting item. Choose a category; products still come only from the current catalogue.</div><div class="build-actions">${available.map(([slot])=>`<button onclick="chooseBuildSlot('${slot}')">${escapeHtml(labelSlot(slot))}</button>`).join("")}</div>${available.length?"":"<div class='empty-box'>No current product categories are available for this gender.</div>"}</section>`;
+    anchorPanel.innerHTML=`<section class="build-section"><h2>Pick the item to start with</h2><div class="tap-note">The request did not name one clear starting item. Choose a category; newer products are preferred, with older catalogue matches used when needed.</div><div class="build-actions">${available.map(([slot])=>`<button onclick="chooseBuildSlot('${slot}')">${escapeHtml(labelSlot(slot))}</button>`).join("")}</div>${available.length?"":"<div class='empty-box'>No catalogue product categories are available for this gender.</div>"}</section>`;
   } else if (!b.anchor) {
-    anchorPanel.innerHTML=`<section class="build-section"><h2>Choose your ${escapeHtml(anchorDesc.toLowerCase())}</h2><div class="tap-note">Up to five current products, best match first.</div>${b.loading?"":b.anchorOptions.length?`<div class="build-grid">${b.anchorOptions.map(option=>buildItemCard(option,`chooseBuildAnchor(${option.item.id})`)).join("")}</div>`:`<div class="empty-box">${escapeHtml(b.error||"No current products fit these filters. Increase the budget or clear a filter.")}</div>`}</section>`;
+    anchorPanel.innerHTML=`<section class="build-section"><h2>Choose your ${escapeHtml(anchorDesc.toLowerCase())}</h2><div class="tap-note">Up to five matches, best first. Newer products are preferred; older catalogue items appear only when no newer item passes the filters.</div>${b.loading?"":b.anchorOptions.length?`<div class="build-grid">${b.anchorOptions.map(option=>buildItemCard(option,`chooseBuildAnchor(${option.item.id})`)).join("")}</div>`:`<div class="empty-box">${escapeHtml(b.error||"No products fit these filters. Increase the budget or clear a filter.")}</div>`}</section>`;
   } else {
     const anchorOption={item:b.anchor,reason:"Your chosen starting item."};
     anchorPanel.innerHTML=`<section class="build-section"><h2>Your starting item</h2><div class="build-grid">${buildItemCard(anchorOption,"showToast('This item is selected.')",true)}</div><div class="build-actions"><button onclick="changeBuildAnchor()">Change starting item</button><button onclick="undoBuild()">Undo</button><button onclick="startBuildAgain()">Start again</button></div></section>`;
@@ -986,7 +987,7 @@ function renderBuildView() {
         <button class="pill-btn ${(b.accessoryMode||"auto")==="auto"?"selected":""}" aria-pressed="${(b.accessoryMode||"auto")==="auto"}" onclick="setBuildAccessoryMode('auto')">Auto · 0–2</button>
         <button class="pill-btn ${(b.accessoryMode||"auto")==="include"?"selected":""}" aria-pressed="${(b.accessoryMode||"auto")==="include"}" onclick="setBuildAccessoryMode('include')">Include · up to 2</button>
       </div>
-      <div class="tap-note">Only compatible current accessories are added; their estimated prices count toward the budget.</div>
+      <div class="tap-note">Only compatible accessories are added; newer items are preferred and estimated prices count toward the budget.</div>
       ${b.warnings.map(warning=>`<div class="build-warning">${escapeHtml(warning)}</div>`).join("")}
       ${b.categories.map(category=>{
         const selected=b.picks[category.key];
@@ -995,7 +996,7 @@ function renderBuildView() {
         const options=category.options?.length?`<div class="build-grid">${category.options.map(option=>buildItemCard(option,`chooseBuildPairing('${escapeHtml(category.key)}',${option.item.id})`,selected?.id===option.item.id)).join("")}</div>`:"";
         return `<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--line);">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;"><strong>${escapeHtml(category.title)}</strong><button class="pill-btn" onclick="${skipped?`unskipBuildCategory('${escapeHtml(category.key)}')`:`skipBuildCategory('${escapeHtml(category.key)}')`}">${skipped?"Add options":"Skip"}</button></div>
-          ${selectedHtml}${skipped?`<div class="tap-note">Skipped. Complete my look will leave this category empty.</div>`:options||`<div class="empty-box">${escapeHtml(category.unavailable_reason||"No matching current items fit this category and budget.")}</div>`}
+          ${selectedHtml}${skipped?`<div class="tap-note">Skipped. Complete my look will leave this category empty.</div>`:options||`<div class="empty-box">${escapeHtml(category.unavailable_reason||"No matching items fit this category and budget.")}</div>`}
         </div>`;
       }).join("")}
       ${b.gaps?.length?`<div class="tap-note" style="margin-top:10px;"><strong>Not in this catalogue:</strong> ${escapeHtml(b.gaps.join(", "))}</div>`:""}
@@ -1005,7 +1006,7 @@ function renderBuildView() {
 
   if (b.completed) {
     const completed=b.completed;
-    completePanel.innerHTML=`<section class="build-section"><h2>Your complete look</h2><div class="tap-note">${escapeHtml(completed.message)} Current catalogue prices are estimates; store buttons open searches.</div><div class="build-grid">${completed.selected_items.map(item=>`<article class="build-card"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy"><div class="cname">${escapeHtml(item.name)}</div><div class="csub">${escapeHtml(item.article_type)} · ${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>${item.is_new?`<span class="new-badge">New</span>`:""}<a class="buy-btn ${platformBadgeClass(item.platform)}" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a><button style="margin-top:6px;" onclick="removeCompletedItem(${item.id})">Remove</button></article>`).join("")}</div>
+    completePanel.innerHTML=`<section class="build-section"><h2>Your complete look</h2><div class="tap-note">${escapeHtml(completed.message)} Prices are estimates; store buttons open searches.</div><div class="build-grid">${completed.selected_items.map(item=>`<article class="build-card"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy"><div class="cname">${escapeHtml(item.name)}</div><div class="csub">${escapeHtml(item.article_type)} · ${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>${item.is_new?`<span class="new-badge">New</span>`:""}${item.is_older_catalogue?`<span class="new-badge" style="background:#75645a;">Older catalogue</span>`:""}<a class="buy-btn ${platformBadgeClass(item.platform)}" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a><button style="margin-top:6px;" onclick="removeCompletedItem(${item.id})">Remove</button></article>`).join("")}</div>
       <div style="margin-top:10px;font-weight:900;color:var(--plum);">Total: Estimated ₹${Number(completed.total_inr).toLocaleString("en-IN")}</div>
       ${completed.missing_categories?.length?`<div class="build-warning">Could not fill: ${escapeHtml(completed.missing_categories.join(", "))}. Add matching current products or raise the budget.</div>`:""}
       ${completed.warnings?.map(warning=>`<div class="build-warning">${escapeHtml(warning)}</div>`).join("")||""}
@@ -1139,6 +1140,7 @@ function renderResults() {
       <img src="${it.image_url}" alt="${escapeHtml(it.name)}" style="width:100%;height:100%;object-fit:contain;display:block;" />
       <span style="position:absolute;top:6px;left:6px;width:21px;height:21px;border-radius:50%;background:var(--plum);color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;">${pinNo}</span>
       ${it.is_new ? `<span class="new-badge" style="position:absolute;top:6px;right:6px;">New</span>` : ""}
+      ${it.is_older_catalogue ? `<span class="new-badge" style="position:absolute;top:6px;right:6px;background:#75645a;">Older catalogue</span>` : ""}
       <span class="pbadge ${platformBadgeClass(it.platform)}" style="top:auto;left:auto;bottom:6px;right:6px;font-size:8.5px;padding:2px 6px;">${escapeHtml(it.platform)}</span>
     </div>`;
 
@@ -1222,6 +1224,7 @@ function renderResults() {
             <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
               <span class="pbadge ${platformBadgeClass(item.platform)}" style="position:static;font-size:9px;padding:2px 6px;">${escapeHtml(item.platform)}</span>
               ${item.is_new ? `<span class="new-badge">New</span>` : ""}
+              ${item.is_older_catalogue ? `<span class="new-badge" style="background:#75645a;">Older catalogue</span>` : ""}
               <span style="font-size:10px;color:#666;font-weight:600;">${item.article_type}</span>
             </div>
             <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</div>
@@ -1308,13 +1311,14 @@ async function openSwap(slot, currentId) {
           <img src="${c.item.image_url}" alt="${escapeHtml(c.item.name)}" />
           <span class="pbadge ${platformBadgeClass(c.item.platform)}">${escapeHtml(c.item.platform)}</span>
           ${c.item.is_new ? `<span class="new-badge" style="position:absolute;top:7px;right:7px;">New</span>` : ""}
+          ${c.item.is_older_catalogue ? `<span class="new-badge" style="position:absolute;top:7px;right:7px;background:#75645a;">Older catalogue</span>` : ""}
           <span class="score-pill">Style ${c.new_match_score.toFixed(0)}/100</span>
         </div>
         <div class="cbody">
           <div class="cname">${escapeHtml(c.item.name)}</div>
           <div class="reason">${escapeHtml(c.reason)}</div>
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong style="font-size:12.5px;">₹${c.item.price_inr}</strong>
+            <strong style="font-size:12.5px;">Est. ₹${c.item.price_inr}</strong>
             <span style="font-size:10px;font-weight:700;color:${c.within_budget?'var(--ok)':'var(--warn)'}">Set ₹${c.new_total_inr}</span>
           </div>
         </div>
