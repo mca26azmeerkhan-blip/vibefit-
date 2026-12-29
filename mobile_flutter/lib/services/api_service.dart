@@ -3,6 +3,13 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import '../models/vibefit_models.dart';
 
+class ApiClarificationException implements Exception {
+  final String message;
+  const ApiClarificationException(this.message);
+  @override
+  String toString() => message;
+}
+
 class ApiService {
   // Web (Chrome on Mac): localhost:8000
   // Android Emulator: 10.0.2.2:8000
@@ -114,7 +121,8 @@ class ApiService {
         .get(_endpoint('/api/trends'))
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      throw Exception('Trending styles could not load: ${_errorMessage(response)}');
+      throw Exception(
+          'Trending styles could not load: ${_errorMessage(response)}');
     }
     return TrendFeed.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
@@ -129,6 +137,7 @@ class ApiService {
     int nOutfits = 3,
     String accessoryMode = 'auto',
     String buildAround = 'auto',
+    List<RequestedItemSpec>? requestedItems,
   }) async {
     final resp = await http
         .post(
@@ -143,6 +152,9 @@ class ApiService {
             'n_outfits': nOutfits,
             'accessory_mode': accessoryMode,
             'build_around': buildAround,
+            if (requestedItems != null)
+              'requested_items':
+                  requestedItems.map((item) => item.toJson()).toList(),
           }),
         )
         .timeout(const Duration(seconds: 45));
@@ -180,6 +192,8 @@ class ApiService {
             'item_id_to_swap': itemIdToSwap,
             'exclude_ids': excludeIds,
             'excluded_colors': excludedColors,
+            'requested_items':
+                intent.requestedItems.map((item) => item.toJson()).toList(),
             'top_k': topK,
           }),
         )
@@ -188,6 +202,11 @@ class ApiService {
       throw Exception('Swap failed: ${_errorMessage(resp)}');
     }
     final data = jsonDecode(resp.body) as Map<String, dynamic>;
+    final clarification = data['clarification_question'] as String?;
+    if ((data['candidates'] as List? ?? const []).isEmpty &&
+        clarification != null) {
+      throw ApiClarificationException(clarification);
+    }
     return (data['candidates'] as List)
         .map((e) => SwapCandidate.fromJson(e as Map<String, dynamic>))
         .toList();
@@ -214,7 +233,8 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
-      throw Exception('Could not understand this request: ${_errorMessage(response)}');
+      throw Exception(
+          'Could not understand this request: ${_errorMessage(response)}');
     }
     return BuildLookParseResult.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
@@ -240,7 +260,8 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 30));
     if (response.statusCode != 200) {
-      throw Exception('Could not load matching products: ${_errorMessage(response)}');
+      throw Exception(
+          'Could not load matching products: ${_errorMessage(response)}');
     }
     return BuildLookProducts.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
@@ -292,7 +313,8 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 45));
     if (response.statusCode != 200) {
-      throw Exception('Could not complete this look: ${_errorMessage(response)}');
+      throw Exception(
+          'Could not complete this look: ${_errorMessage(response)}');
     }
     return CompletedBuildLook.fromJson(
       jsonDecode(response.body) as Map<String, dynamic>,
@@ -323,7 +345,8 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      throw Exception('Feedback could not be saved: ${_errorMessage(response)}');
+      throw Exception(
+          'Feedback could not be saved: ${_errorMessage(response)}');
     }
   }
 }

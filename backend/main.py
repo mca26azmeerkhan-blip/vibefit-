@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 
-from build_look import BuildLookService
+from build_look import BuildLookService, prompt_gender
 from engine import COLOR_RGB, VibeFitEngine, requested_types_by_slot
 from schemas import (
     BuildLookPairingsRequest,
@@ -193,17 +193,47 @@ def recommend(req: RecommendRequest, request: Request):
             detail="The current product collection is empty. Add real product rows and their images under backend/new_products, then run the importer.",
         )
     base_url = str(request.base_url).rstrip("/")
+    effective_gender = req.gender or prompt_gender(req.query)
+    if effective_gender is None:
+        # Parse non-gender fields for the reply, but don't run product filters
+        # against a guessed gender when the user has not selected one.
+        intent = engine.parse_intent(
+            query=req.query,
+            gender_override="Women",
+            budget_override=req.budget_inr,
+            color_override=req.preferred_color,
+            accessory_mode=req.accessory_mode,
+            build_around=req.build_around,
+            requested_items_override=req.requested_items,
+        ).model_copy(update={"gender": None})
+        return RecommendResponse(
+            intent=intent,
+            outfits=[],
+            using_trained_models=engine.using_trained_models,
+            clarification_question="Are you shopping for Men or Women?",
+        )
     intent, outfits = engine.recommend(
         query=req.query,
         base_url=base_url,
-        gender_override=req.gender,
+        gender_override=effective_gender,
         budget_override=req.budget_inr,
         color_override=req.preferred_color,
         n_outfits=req.n_outfits,
         accessory_mode=req.accessory_mode,
         build_around=req.build_around,
+        requested_items_override=req.requested_items,
     )
     if not outfits:
+        exact = next((item for item in intent.requested_items if item.color), None)
+        if exact:
+            return RecommendResponse(
+                intent=intent,
+                outfits=[],
+                using_trained_models=engine.using_trained_models,
+                clarification_question=(
+                    f"No {exact.label} matches these filters. Would you like to change its colour, occasion, or budget?"
+                ),
+            )
         requested = requested_types_by_slot(req.query)
         if req.gender == "Men" and ("onepiece" in requested or req.build_around == "onepiece"):
             detail = "The current collection has no matching one-piece item for Men. Switch to Women or ask for a men's top, trousers, and shoes."
@@ -242,12 +272,19 @@ def swap(req: SwapRequest, request: Request):
         base_url=base_url,
         item_id_to_swap=req.item_id_to_swap,
         excluded_colors=req.excluded_colors,
+        requested_items=req.requested_items,
     )
     return SwapResponse(
         slot_swapped=req.slot_to_swap,
         locked_item_ids=locked_ids,
         remaining_budget_inr=rem_budget,
         candidates=candidates,
+        clarification_question=(
+            f"No {exact.label} fits the remaining budget and occasion. Would you like to change its colour or raise the budget?"
+            if not candidates
+            and (exact := next((item for item in req.requested_items if item.slot == req.slot_to_swap and item.color), None))
+            else None
+        ),
     )
 
 

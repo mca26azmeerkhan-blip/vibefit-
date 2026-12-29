@@ -67,7 +67,8 @@ void main() {
         widget.segments.any((segment) => segment.value == 'Women') &&
         widget.segments.any((segment) => segment.value == 'Men'));
     expect(genderPicker, findsOneWidget);
-    expect(tester.widget<SegmentedButton<String>>(genderPicker).selected, isEmpty);
+    expect(
+        tester.widget<SegmentedButton<String>>(genderPicker).selected, isEmpty);
   });
 
   test(
@@ -117,7 +118,8 @@ void main() {
           'store_links': {
             'Amazon': 'https://www.amazon.in/s?k=retro+sports+jersey',
             'Flipkart': 'https://www.flipkart.com/search?q=retro+sports+jersey',
-            'Myntra': 'https://www.myntra.com/myntra-fashion-store?rawQuery=retro+sports+jersey',
+            'Myntra':
+                'https://www.myntra.com/myntra-fashion-store?rawQuery=retro+sports+jersey',
           },
         },
         {
@@ -138,7 +140,8 @@ void main() {
 
     expect(feed.lastUpdated, '2026-12-27');
     expect(feed.forGender('Women').map((trend) => trend.id), ['retro-sport']);
-    expect(feed.forGender('Men').map((trend) => trend.id), ['retro-sport', 'mens-uniform']);
+    expect(feed.forGender('Men').map((trend) => trend.id),
+        ['retro-sport', 'mens-uniform']);
     expect(
       feed.trends.first.storeLinks.keys,
       containsAll(['Amazon', 'Flipkart', 'Myntra']),
@@ -163,6 +166,36 @@ void main() {
 
     expect(intent.accessoryMode, 'include');
     expect(intent.buildAround, 'top');
+  });
+
+  test('requested item chips retain their own slot and colour', () {
+    final item = RequestedItemSpec.fromJson({
+      'slot': 'bottom',
+      'article_types': ['Trousers'],
+      'color': 'Blue',
+      'label': 'Blue trousers',
+    });
+    expect(item.slot, 'bottom');
+    expect(item.articleTypes, ['Trousers']);
+    expect(item.color, 'Blue');
+    expect(item.toJson(), {
+      'slot': 'bottom',
+      'article_types': ['Trousers'],
+      'color': 'Blue',
+      'label': 'Blue trousers',
+    });
+
+    final unresolvedGender = ParsedIntent.fromJson({
+      'raw_query': 'a shirt for office',
+      'gender': null,
+      'occasion': 'formal',
+      'venue': 'office',
+      'style_vibe': 'classy',
+      'formality_target': 4,
+      'allowed_usages': ['formal'],
+      'budget_inr': 5000,
+    });
+    expect(unresolvedGender.gender, isNull);
   });
 
   test('Build My Look intent keeps parser fields in its API payload', () {

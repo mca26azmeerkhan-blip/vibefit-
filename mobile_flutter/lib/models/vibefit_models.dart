@@ -1,3 +1,44 @@
+class RequestedItemSpec {
+  final String slot;
+  final List<String> articleTypes;
+  final String? color;
+  final String label;
+
+  const RequestedItemSpec({
+    required this.slot,
+    required this.articleTypes,
+    required this.color,
+    required this.label,
+  });
+
+  factory RequestedItemSpec.fromJson(Map<String, dynamic> json) =>
+      RequestedItemSpec(
+        slot: json['slot'] as String,
+        articleTypes:
+            List<String>.from(json['article_types'] as List? ?? const []),
+        color: json['color'] as String?,
+        label: json['label'] as String? ??
+            json['article_types']?.toString() ??
+            'item',
+      );
+
+  RequestedItemSpec copyWith(
+          {String? color, bool clearColor = false, String? label}) =>
+      RequestedItemSpec(
+        slot: slot,
+        articleTypes: articleTypes,
+        color: clearColor ? null : color ?? this.color,
+        label: label ?? this.label,
+      );
+
+  Map<String, dynamic> toJson() => {
+        'slot': slot,
+        'article_types': articleTypes,
+        'color': color,
+        'label': label,
+      };
+}
+
 class ProductCard {
   final int id;
   final String name;
@@ -21,6 +62,7 @@ class ProductCard {
   final String linkKind;
   final List<String> styleTags;
   final String? sourceCheckedAt;
+  final bool isRequested;
 
   const ProductCard({
     required this.id,
@@ -45,6 +87,7 @@ class ProductCard {
     this.linkKind = 'product',
     this.styleTags = const [],
     this.sourceCheckedAt,
+    this.isRequested = false,
   });
 
   factory ProductCard.fromJson(Map<String, dynamic> j) => ProductCard(
@@ -70,6 +113,7 @@ class ProductCard {
         linkKind: (j['link_kind'] as String?) ?? 'product',
         styleTags: List<String>.from((j['style_tags'] as List?) ?? const []),
         sourceCheckedAt: j['source_checked_at'] as String?,
+        isRequested: (j['is_requested'] as bool?) ?? false,
       );
 
   Map<String, dynamic> toJson() => {
@@ -95,6 +139,7 @@ class ProductCard {
         'source_checked_at': sourceCheckedAt,
         'price_is_estimate': priceIsEstimate,
         'link_kind': linkKind,
+        'is_requested': isRequested,
       };
 }
 
@@ -105,6 +150,7 @@ class BuildLookIntent {
   final String? anchorSlot;
   final List<String> anchorArticleTypes;
   final Map<String, List<String>> explicitTypesBySlot;
+  final List<RequestedItemSpec> requestedItems;
   final String occasion;
   final String venue;
   final String styleVibe;
@@ -122,6 +168,7 @@ class BuildLookIntent {
     required this.anchorSlot,
     required this.anchorArticleTypes,
     required this.explicitTypesBySlot,
+    this.requestedItems = const [],
     required this.occasion,
     required this.venue,
     required this.styleVibe,
@@ -142,8 +189,13 @@ class BuildLookIntent {
         anchorArticleTypes: List<String>.from(
           (json['anchor_article_types'] as List?) ?? const [],
         ),
-        explicitTypesBySlot: (json['explicit_types_by_slot'] as Map? ?? {})
-            .map((key, value) => MapEntry(key.toString(), List<String>.from(value as List))),
+        explicitTypesBySlot: (json['explicit_types_by_slot'] as Map? ?? {}).map(
+            (key, value) =>
+                MapEntry(key.toString(), List<String>.from(value as List))),
+        requestedItems: (json['requested_items'] as List? ?? const [])
+            .map((value) =>
+                RequestedItemSpec.fromJson(value as Map<String, dynamic>))
+            .toList(),
         occasion: json['occasion'] as String? ?? 'casual',
         venue: json['venue'] as String? ?? 'general',
         styleVibe: json['style_vibe'] as String? ?? 'minimal',
@@ -165,6 +217,7 @@ class BuildLookIntent {
     String? anchorSlot,
     List<String>? anchorArticleTypes,
     Map<String, List<String>>? explicitTypesBySlot,
+    List<RequestedItemSpec>? requestedItems,
     String? occasion,
     String? venue,
     String? styleVibe,
@@ -183,6 +236,7 @@ class BuildLookIntent {
         anchorSlot: anchorSlot ?? this.anchorSlot,
         anchorArticleTypes: anchorArticleTypes ?? this.anchorArticleTypes,
         explicitTypesBySlot: explicitTypesBySlot ?? this.explicitTypesBySlot,
+        requestedItems: requestedItems ?? this.requestedItems,
         occasion: occasion ?? this.occasion,
         venue: venue ?? this.venue,
         styleVibe: styleVibe ?? this.styleVibe,
@@ -202,6 +256,7 @@ class BuildLookIntent {
         'anchor_slot': anchorSlot,
         'anchor_article_types': anchorArticleTypes,
         'explicit_types_by_slot': explicitTypesBySlot,
+        'requested_items': requestedItems.map((item) => item.toJson()).toList(),
         'occasion': occasion,
         'venue': venue,
         'style_vibe': styleVibe,
@@ -248,11 +303,14 @@ class BuildLookParseResult {
 
   factory BuildLookParseResult.fromJson(Map<String, dynamic> json) =>
       BuildLookParseResult(
-        intent: BuildLookIntent.fromJson(json['intent'] as Map<String, dynamic>),
+        intent:
+            BuildLookIntent.fromJson(json['intent'] as Map<String, dynamic>),
         needsGender: json['needs_gender'] as bool,
         availableTypesBySlot: (json['available_types_by_slot'] as Map? ?? {})
-            .map((key, value) => MapEntry(key.toString(), List<String>.from(value as List))),
-        catalogueGaps: List<String>.from(json['catalogue_gaps'] as List? ?? const []),
+            .map((key, value) =>
+                MapEntry(key.toString(), List<String>.from(value as List))),
+        catalogueGaps:
+            List<String>.from(json['catalogue_gaps'] as List? ?? const []),
       );
 }
 
@@ -270,10 +328,12 @@ class BuildLookProducts {
   factory BuildLookProducts.fromJson(Map<String, dynamic> json) =>
       BuildLookProducts(
         options: (json['options'] as List? ?? const [])
-            .map((item) => BuildLookOption.fromJson(item as Map<String, dynamic>))
+            .map((item) =>
+                BuildLookOption.fromJson(item as Map<String, dynamic>))
             .toList(),
         message: json['message'] as String?,
-        catalogueGaps: List<String>.from(json['catalogue_gaps'] as List? ?? const []),
+        catalogueGaps:
+            List<String>.from(json['catalogue_gaps'] as List? ?? const []),
       );
 }
 
@@ -304,7 +364,8 @@ class BuildLookCategory {
         articleType: json['article_type'] as String?,
         selectedId: json['selected_id'] as int?,
         options: (json['options'] as List? ?? const [])
-            .map((item) => BuildLookOption.fromJson(item as Map<String, dynamic>))
+            .map((item) =>
+                BuildLookOption.fromJson(item as Map<String, dynamic>))
             .toList(),
         unavailableReason: json['unavailable_reason'] as String?,
       );
@@ -331,11 +392,13 @@ class BuildLookPairings {
             .map((item) => ProductCard.fromJson(item as Map<String, dynamic>))
             .toList(),
         categories: (json['categories'] as List? ?? const [])
-            .map((item) => BuildLookCategory.fromJson(item as Map<String, dynamic>))
+            .map((item) =>
+                BuildLookCategory.fromJson(item as Map<String, dynamic>))
             .toList(),
         totalInr: json['total_inr'] as int,
         warnings: List<String>.from(json['warnings'] as List? ?? const []),
-        catalogueGaps: List<String>.from(json['catalogue_gaps'] as List? ?? const []),
+        catalogueGaps:
+            List<String>.from(json['catalogue_gaps'] as List? ?? const []),
       );
 }
 
@@ -364,7 +427,8 @@ class CompletedBuildLook {
         addedItems: (json['added_items'] as List? ?? const [])
             .map((item) => ProductCard.fromJson(item as Map<String, dynamic>))
             .toList(),
-        missingCategories: List<String>.from(json['missing_categories'] as List? ?? const []),
+        missingCategories:
+            List<String>.from(json['missing_categories'] as List? ?? const []),
         totalInr: json['total_inr'] as int,
         warnings: List<String>.from(json['warnings'] as List? ?? const []),
         message: json['message'] as String,
@@ -373,13 +437,14 @@ class CompletedBuildLook {
 
 class ParsedIntent {
   final String rawQuery;
-  final String gender;
+  final String? gender;
   final String occasion;
   final String venue;
   final String styleVibe;
   final int formalityTarget;
   final List<String> allowedUsages;
   final String? preferredColor;
+  final List<RequestedItemSpec> requestedItems;
   final List<String> excludedColors;
   final int budgetInr;
   final String accessoryMode;
@@ -394,6 +459,7 @@ class ParsedIntent {
     required this.formalityTarget,
     required this.allowedUsages,
     this.preferredColor,
+    this.requestedItems = const [],
     this.excludedColors = const [],
     required this.budgetInr,
     this.accessoryMode = 'auto',
@@ -402,19 +468,40 @@ class ParsedIntent {
 
   factory ParsedIntent.fromJson(Map<String, dynamic> j) => ParsedIntent(
         rawQuery: j['raw_query'] as String,
-        gender: j['gender'] as String,
+        gender: j['gender'] as String?,
         occasion: j['occasion'] as String,
         venue: j['venue'] as String,
         styleVibe: j['style_vibe'] as String,
         formalityTarget: j['formality_target'] as int,
         allowedUsages: List<String>.from(j['allowed_usages'] as List),
         preferredColor: j['preferred_color'] as String?,
+        requestedItems: (j['requested_items'] as List? ?? const [])
+            .map((value) =>
+                RequestedItemSpec.fromJson(value as Map<String, dynamic>))
+            .toList(),
         excludedColors: List<String>.from(
           (j['excluded_colors'] as List?) ?? const [],
         ),
         budgetInr: j['budget_inr'] as int,
         accessoryMode: (j['accessory_mode'] as String?) ?? 'auto',
         buildAround: (j['build_around'] as String?) ?? 'auto',
+      );
+
+  ParsedIntent copyWith({List<RequestedItemSpec>? requestedItems}) =>
+      ParsedIntent(
+        rawQuery: rawQuery,
+        gender: gender,
+        occasion: occasion,
+        venue: venue,
+        styleVibe: styleVibe,
+        formalityTarget: formalityTarget,
+        allowedUsages: allowedUsages,
+        preferredColor: preferredColor,
+        requestedItems: requestedItems ?? this.requestedItems,
+        excludedColors: excludedColors,
+        budgetInr: budgetInr,
+        accessoryMode: accessoryMode,
+        buildAround: buildAround,
       );
 }
 
@@ -457,12 +544,14 @@ class RecommendResponse {
   final ParsedIntent intent;
   final List<MoodBoardOutfit> outfits;
   final bool usingTrainedModels;
+  final String? clarificationQuestion;
   final String priceNote;
 
   const RecommendResponse({
     required this.intent,
     required this.outfits,
     required this.usingTrainedModels,
+    this.clarificationQuestion,
     required this.priceNote,
   });
 
@@ -473,6 +562,7 @@ class RecommendResponse {
             .map((e) => MoodBoardOutfit.fromJson(e as Map<String, dynamic>))
             .toList(),
         usingTrainedModels: j['using_trained_models'] as bool,
+        clarificationQuestion: j['clarification_question'] as String?,
         priceNote: j['price_note'] as String,
       );
 }

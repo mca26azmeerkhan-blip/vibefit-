@@ -140,7 +140,11 @@ class CurrentCollectionPipelineTests(unittest.TestCase):
                         {"top", "bottom"}.issubset(slots) or "onepiece" in slots
                     )
                     self.assertLessEqual(outfit.total_inr, intent.budget_inr)
-                    self.assertTrue(all(item.id in self.engine.current_item_ids for item in outfit.items))
+                    for item in outfit.items:
+                        self.assertEqual(
+                            item.is_older_catalogue,
+                            item.id not in self.engine.current_item_ids,
+                        )
                     self.assertLessEqual(sum(item.slot == "accessory" for item in outfit.items), 2)
 
     def test_start_with_reorders_the_anchor_but_keeps_a_complete_look(self):
@@ -231,7 +235,7 @@ class CurrentCollectionPipelineTests(unittest.TestCase):
             {item.slot for item in outfits[0].items}
         ))
 
-    def test_explicit_jacket_request_is_not_satisfied_by_a_different_item(self):
+    def test_explicit_jacket_request_uses_a_real_legacy_match_when_current_has_none(self):
         _, outfits = self.engine.recommend(
             "jacket and jeans for a night out",
             "http://localhost:8000",
@@ -239,7 +243,12 @@ class CurrentCollectionPipelineTests(unittest.TestCase):
             budget_override=5000,
             n_outfits=1,
         )
-        self.assertEqual(outfits, [])
+        self.assertTrue(outfits)
+        self.assertEqual(outfits[0].items[0].article_type, "Jackets")
+        self.assertTrue(outfits[0].items[0].is_requested)
+        self.assertTrue(
+            all(item.article_type != "Blazers" for item in outfits[0].items)
+        )
 
 
 if __name__ == "__main__":

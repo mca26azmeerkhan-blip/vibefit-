@@ -1,0 +1,34 @@
+{
+  "dataset": "paramaggarwal/fashion-product-images-small (Myntra India)",
+  "catalogue_items": 5813,
+  "model_1_nlp_intent_parser": {
+    "occasion": {
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    },
+    "style": {
+      "accuracy": 0.775,
+      "macro_f1": 0.7756
+    },
+    "gender": {
+      "accuracy": 0.8667,
+      "macro_f1": 0.8666
+    }
+  },
+  "model_2_vision_mobilenetv3_small": {
+    "slot_accuracy": 0.9622,
+    "slot_macro_f1": 0.9405,
+    "usage_accuracy": 0.789,
+    "usage_macro_f1": 0.6534,
+    "gender_accuracy": 0.9014,
+    "params": 1109551
+  },
+  "model_3_compatibility_fitb_mlp": {
+    "accuracy": 0.9529,
+    "f1": 0.953,
+    "roc_auc": 0.9942,
+    "fitb_4way_accuracy": 0.946,
+    "feature_dim": 25,
+    "params": 7489
+  }
+}

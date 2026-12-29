@@ -14,13 +14,22 @@ Venue = Literal[
     "club", "travel", "restaurant", "cafe", "campus", "wedding_hall",
     "funeral", "funeral_christian", "haldi", "mehendi", "gurdwara_mosque",
     "convocation", "court", "hospital", "barbecue", "holi",
-    "dinner", "sangeet", "navratri",
+    "dinner", "sangeet", "navratri", "home",
 ]
 StyleVibe = Literal["bold", "classy", "ethnic", "minimal", "sporty", "streetwear"]
 AccessoryMode = Literal["auto", "include"]
 BuildAround = Literal["auto", "top", "bottom", "footwear", "onepiece", "outerwear"]
 GenderSource = Literal["selected", "prompt", "missing"]
 PairCategory = Literal["top", "bottom", "footwear", "outerwear", "onepiece", "accessory"]
+
+
+class RequestedItem(BaseModel):
+    """One item explicitly named by the user, including its own hard colour."""
+
+    slot: PairCategory
+    article_types: List[str] = Field(default_factory=list, max_length=12)
+    color: Optional[str] = Field(None, max_length=40)
+    label: str = Field(..., min_length=1, max_length=80)
 
 
 class RecommendRequest(BaseModel):
@@ -31,6 +40,7 @@ class RecommendRequest(BaseModel):
     n_outfits: int = Field(3, ge=1, le=5)
     accessory_mode: AccessoryMode = Field("auto", description="Auto adds 0–2 suitable accessories; include reserves budget for one when the collection has a suitable item.")
     build_around: BuildAround = Field("auto", description="Choose the first item in a coordinated look. Auto uses the first explicitly requested product, or picks a suitable outfit anchor.")
+    requested_items: Optional[List[RequestedItem]] = Field(None, max_length=8)
 
     @field_validator("query")
     @classmethod
@@ -58,6 +68,7 @@ class SwapRequest(BaseModel):
     item_id_to_swap: Optional[int] = Field(None, description="Exact board item to replace; disambiguates repeated accessory slots.")
     exclude_ids: List[int] = Field(default_factory=list)
     excluded_colors: List[str] = Field(default_factory=list)
+    requested_items: List[RequestedItem] = Field(default_factory=list, max_length=8)
     top_k: int = Field(5, ge=1, le=10)
 
     @field_validator("outfit_item_ids")
@@ -91,6 +102,7 @@ class ProductCard(BaseModel):
     source_checked_at: Optional[str] = None
     price_is_estimate: bool = False
     link_kind: Literal["product", "store_search"] = "product"
+    is_requested: bool = False
 
 
 class BuildLookIntent(BaseModel):
@@ -100,6 +112,7 @@ class BuildLookIntent(BaseModel):
     anchor_slot: Optional[PairCategory] = None
     anchor_article_types: List[str] = Field(default_factory=list)
     explicit_types_by_slot: dict[str, List[str]] = Field(default_factory=dict)
+    requested_items: List[RequestedItem] = Field(default_factory=list, max_length=8)
     occasion: Occasion = "casual"
     venue: Venue = "general"
     style_vibe: StyleVibe = "minimal"
@@ -144,6 +157,7 @@ class BuildLookProductResponse(BaseModel):
     slot: PairCategory
     options: List[BuildLookOption] = Field(default_factory=list, max_length=5)
     message: Optional[str] = None
+    clarification_question: Optional[str] = None
     catalogue_gaps: List[str] = Field(default_factory=list)
 
 
@@ -204,13 +218,14 @@ class MoodBoardOutfit(BaseModel):
 
 class ParsedIntent(BaseModel):
     raw_query: str
-    gender: Gender
+    gender: Optional[Gender] = None
     occasion: Occasion
     venue: Venue
     style_vibe: StyleVibe
     formality_target: int = Field(ge=1, le=5)
     allowed_usages: List[Usage]
     preferred_color: Optional[str] = None
+    requested_items: List[RequestedItem] = Field(default_factory=list, max_length=8)
     excluded_colors: List[str] = Field(default_factory=list)
     budget_inr: int = Field(ge=500, le=50000)
     accessory_mode: AccessoryMode = "auto"
@@ -219,8 +234,9 @@ class ParsedIntent(BaseModel):
 
 class RecommendResponse(BaseModel):
     intent: ParsedIntent
-    outfits: List[MoodBoardOutfit] = Field(min_length=1, max_length=5)
+    outfits: List[MoodBoardOutfit] = Field(default_factory=list, max_length=5)
     using_trained_models: bool
+    clarification_question: Optional[str] = None
     price_note: str = "Catalogue prices are estimates. Store buttons open searches; check the store for availability and its current price."
 
 
@@ -238,6 +254,7 @@ class SwapResponse(BaseModel):
     locked_item_ids: List[int]
     remaining_budget_inr: int = Field(ge=0)
     candidates: List[SwapCandidate]
+    clarification_question: Optional[str] = None
 
 
 class OutfitFeedbackRequest(BaseModel):

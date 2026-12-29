@@ -29,11 +29,15 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
   final Set<String> _submittedFeedback = {};
   final Set<String> _sendingFeedback = {};
   bool _swapping = false;
+  late ParsedIntent _intent;
+  late List<MoodBoardOutfit> _outfits;
 
   @override
   void initState() {
     super.initState();
     _pageController = PageController();
+    _intent = widget.response.intent;
+    _outfits = widget.response.outfits;
   }
 
   @override
@@ -94,12 +98,12 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
     setState(() => _swapping = true);
     try {
       final candidates = await widget.api.swapItem(
-        intent: widget.response.intent,
+        intent: _intent,
         outfit: outfit,
         slotToSwap: item.slot,
         itemIdToSwap: item.id,
         excludeIds: [item.id],
-        excludedColors: widget.response.intent.excludedColors,
+        excludedColors: _intent.excludedColors,
       );
       if (!mounted) return;
       setState(() => _swapping = false);
@@ -145,9 +149,137 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
       if (!mounted) return;
       setState(() => _swapping = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Swap failed: $e')),
+        SnackBar(
+            content: Text(
+          e is ApiClarificationException ? e.message : 'Swap failed: $e',
+        )),
       );
     }
+  }
+
+  Future<void> _editRequestedItem(int index) async {
+    if (index < 0 || index >= _intent.requestedItems.length) return;
+    final original = _intent.requestedItems[index];
+    final controller = TextEditingController(text: original.color ?? '');
+    final value = await showDialog<String?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Colour for ${original.label}'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(
+            hintText: 'Any colour',
+            helperText: 'Examples: Black, Blue, White, Navy Blue',
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(dialogContext, ''),
+              child: const Text('Any colour')),
+          FilledButton(
+              onPressed: () =>
+                  Navigator.pop(dialogContext, controller.text.trim()),
+              child: const Text('Apply')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (value == null || !mounted) return;
+    final normalized =
+        value.trim().isEmpty ? null : _normalizeRequestedColor(value);
+    if (value.trim().isNotEmpty && normalized == null) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Enter a colour such as Black, Blue or Navy Blue.')));
+      return;
+    }
+    String bareLabel = original.label.replaceFirst(
+      RegExp(
+          r'^(?:black|white|off white|cream|beige|navy blue|blue|red|green|olive|brown|tan|pink|purple|yellow|orange|maroon|teal|mint|lavender|gold|silver|charcoal|grey)\s+',
+          caseSensitive: false),
+      '',
+    );
+    final updated = List<RequestedItemSpec>.from(_intent.requestedItems);
+    updated[index] = original.copyWith(
+      color: normalized,
+      clearColor: normalized == null,
+      label: normalized == null ? bareLabel : '$normalized $bareLabel',
+    );
+    final nextIntent = _intent.copyWith(requestedItems: updated);
+    if (nextIntent.gender == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Choose Men or Women before updating this look.')),
+      );
+      return;
+    }
+    setState(() => _intent = nextIntent);
+    try {
+      final next = await widget.api.recommend(
+        query: nextIntent.rawQuery,
+        gender: nextIntent.gender!,
+        budgetInr: nextIntent.budgetInr,
+        preferredColor: nextIntent.preferredColor,
+        nOutfits: _outfits.isEmpty ? 3 : _outfits.length,
+        accessoryMode: nextIntent.accessoryMode,
+        buildAround: nextIntent.buildAround,
+        requestedItems: updated,
+      );
+      if (!mounted) return;
+      setState(() {
+        _intent = next.intent;
+        _outfits = next.outfits;
+        _currentPage = 0;
+      });
+      if (_outfits.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(next.clarificationQuestion ??
+              'No exact colour match. Choose another colour or edit the filters.'),
+        ));
+      } else if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not update the request: $error')));
+    }
+  }
+
+  String? _normalizeRequestedColor(String value) {
+    final key = value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    const colors = {
+      'black': 'Black',
+      'white': 'White',
+      'off white': 'Off White',
+      'cream': 'Cream',
+      'beige': 'Beige',
+      'navy blue': 'Navy Blue',
+      'navy': 'Navy Blue',
+      'blue': 'Blue',
+      'red': 'Red',
+      'green': 'Green',
+      'olive': 'Olive',
+      'brown': 'Brown',
+      'tan': 'Tan',
+      'pink': 'Pink',
+      'purple': 'Purple',
+      'yellow': 'Yellow',
+      'orange': 'Orange',
+      'maroon': 'Maroon',
+      'teal': 'Teal',
+      'mint': 'Mint',
+      'lavender': 'Lavender',
+      'gold': 'Gold',
+      'silver': 'Silver',
+      'charcoal': 'Charcoal',
+      'grey': 'Grey',
+      'gray': 'Grey',
+    };
+    return colors[key];
   }
 
   String _feedbackKey(MoodBoardOutfit outfit) {
@@ -163,7 +295,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
     setState(() => _sendingFeedback.add(key));
     try {
       await widget.api.submitLookFeedback(
-        intent: widget.response.intent,
+        intent: _intent,
         outfit: outfit,
         satisfied: satisfied,
       );
@@ -186,8 +318,8 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final intent = widget.response.intent;
-    final outfits = widget.response.outfits;
+    final intent = _intent;
+    final outfits = _outfits;
 
     return Scaffold(
       backgroundColor: _cream,
@@ -223,7 +355,8 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   spacing: 6,
                   runSpacing: 6,
                   children: [
-                    _tag(intent.gender, Icons.person_outline),
+                    _tag(
+                        intent.gender ?? 'Gender needed', Icons.person_outline),
                     _tag(intent.occasion.replaceAll('_', ' '),
                         Icons.auto_awesome),
                     if (intent.venue != 'general')
@@ -239,6 +372,29 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   ],
                 ),
               ),
+
+              if (intent.requestedItems.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Text('Looking for:',
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w800)),
+                      ...intent.requestedItems
+                          .asMap()
+                          .entries
+                          .map((entry) => ActionChip(
+                                label: Text('${entry.value.label} ✎'),
+                                onPressed: () => _editRequestedItem(entry.key),
+                                visualDensity: VisualDensity.compact,
+                              )),
+                    ],
+                  ),
+                ),
 
               // Board switcher tabs
               Padding(
@@ -277,110 +433,126 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
               const SizedBox(height: 8),
 
               // Swipeable Pinterest-style Merged Mood Boards
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  onPageChanged: (i) => setState(() => _currentPage = i),
-                  itemCount: outfits.length,
-                  itemBuilder: (context, pageIdx) {
-                    final outfit = outfits[pageIdx];
-                    final isSaved = _savedBoards.contains(outfit.outfitNo);
-                    final feedbackKey = _feedbackKey(outfit);
-
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          // 1. UNIFIED PINTEREST COLLAGE CANVAS
-                          _buildPinterestCollage(outfit, isSaved),
-                          const SizedBox(height: 12),
-
-                          if (intent.accessoryMode == 'include' &&
-                              !const {
-                                'funeral',
-                                'funeral_christian',
-                                'temple',
-                                'gurdwara_mosque',
-                              }.contains(intent.venue) &&
-                              !outfit.items.any((item) => item.slot == 'accessory'))
-                            Container(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF8E8),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFECD8A8)),
-                              ),
-                              child: const Text(
-                                'No suitable current accessory fits this look and budget. Try Auto, raise the budget, or add matching real products to the collection.',
-                                style: TextStyle(fontSize: 12, height: 1.3),
-                              ),
-                            ),
-
-                          _lookFeedbackPanel(outfit, feedbackKey),
-                          const SizedBox(height: 12),
-
-                          // Honest prop disclaimer (only when on-model apparel is present)
-                          if (outfit.items.any((e) => e.itemOnlyNote != null))
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 12, vertical: 8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFF8E8),
-                                borderRadius: BorderRadius.circular(12),
-                                border:
-                                    Border.all(color: const Color(0xFFECD8A8)),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.info_outline,
-                                      size: 15, color: Color(0xFF8C6200)),
-                                  SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Styled photos may show extra props (purse/jewellery). Only the numbered product listed below is included.',
-                                      style: TextStyle(
-                                          fontSize: 11,
-                                          color: Color(0xFF6B4B00),
-                                          height: 1.25),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          const SizedBox(height: 16),
-
-                          // 2. SHOP & SWAP THIS LOOK LIST
-                          const Text(
-                            'Starting item + matching pieces',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: _wine,
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          ...List.generate(
-                            outfit.items.length,
-                            (idx) => _buildShopRow(
-                                outfit, outfit.items[idx], idx + 1),
-                          ),
-
-                          const SizedBox(height: 8),
-                          Text(
-                            widget.response.priceNote,
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                        ],
+              if (outfits.isEmpty)
+                Expanded(
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        widget.response.clarificationQuestion ??
+                            'No exact match. Edit a requested item or adjust the occasion and budget.',
+                        textAlign: TextAlign.center,
                       ),
-                    );
-                  },
+                    ),
+                  ),
+                )
+              else
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    onPageChanged: (i) => setState(() => _currentPage = i),
+                    itemCount: outfits.length,
+                    itemBuilder: (context, pageIdx) {
+                      final outfit = outfits[pageIdx];
+                      final isSaved = _savedBoards.contains(outfit.outfitNo);
+                      final feedbackKey = _feedbackKey(outfit);
+
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. UNIFIED PINTEREST COLLAGE CANVAS
+                            _buildPinterestCollage(outfit, isSaved),
+                            const SizedBox(height: 12),
+
+                            if (intent.accessoryMode == 'include' &&
+                                !const {
+                                  'funeral',
+                                  'funeral_christian',
+                                  'temple',
+                                  'gurdwara_mosque',
+                                }.contains(intent.venue) &&
+                                !outfit.items
+                                    .any((item) => item.slot == 'accessory'))
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF8E8),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: const Color(0xFFECD8A8)),
+                                ),
+                                child: const Text(
+                                  'No suitable current accessory fits this look and budget. Try Auto, raise the budget, or add matching real products to the collection.',
+                                  style: TextStyle(fontSize: 12, height: 1.3),
+                                ),
+                              ),
+
+                            _lookFeedbackPanel(outfit, feedbackKey),
+                            const SizedBox(height: 12),
+
+                            // Honest prop disclaimer (only when on-model apparel is present)
+                            if (outfit.items.any((e) => e.itemOnlyNote != null))
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFF8E8),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                      color: const Color(0xFFECD8A8)),
+                                ),
+                                child: const Row(
+                                  children: [
+                                    Icon(Icons.info_outline,
+                                        size: 15, color: Color(0xFF8C6200)),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Styled photos may show extra props (purse/jewellery). Only the numbered product listed below is included.',
+                                        style: TextStyle(
+                                            fontSize: 11,
+                                            color: Color(0xFF6B4B00),
+                                            height: 1.25),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            const SizedBox(height: 16),
+
+                            // 2. SHOP & SWAP THIS LOOK LIST
+                            const Text(
+                              'Starting item + matching pieces',
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: _wine,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ...List.generate(
+                              outfit.items.length,
+                              (idx) => _buildShopRow(
+                                  outfit, outfit.items[idx], idx + 1),
+                            ),
+
+                            const SizedBox(height: 8),
+                            Text(
+                              widget.response.priceNote,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -487,7 +659,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      '${widget.response.intent.venue == "beach" ? "BEACH DAY" : widget.response.intent.occasion.replaceAll("_", " ").toUpperCase()} EDIT',
+                      '${_intent.venue == "beach" ? "BEACH DAY" : _intent.occasion.replaceAll("_", " ").toUpperCase()} EDIT',
                       style: const TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -552,114 +724,28 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
             ),
           ],
 
-          // Asymmetric Merged Pinterest Collage Layout
-          if (items.length <= 3)
-            SizedBox(
-              height: 270,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Hero piece (Dress / Main item)
-                  Expanded(
-                    flex: 6,
-                    child: _collageTile(outfit, items[0], 1, isHero: true),
-                  ),
-                  const SizedBox(width: 8),
-                  // Stacked Footwear + Accessory
-                  Expanded(
-                    flex: 4,
-                    child: Column(
-                      children: [
-                        if (items.length > 1)
-                          Expanded(child: _collageTile(outfit, items[1], 2)),
-                        if (items.length > 2) ...[
-                          const SizedBox(height: 8),
-                          Expanded(child: _collageTile(outfit, items[2], 3)),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else if (items.length == 5)
-            SizedBox(
-              height: 340,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      children: [
-                        Expanded(child: _collageTile(outfit, items[0], 1)),
-                        const SizedBox(height: 8),
-                        Expanded(child: _collageTile(outfit, items[1], 2)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 4,
-                    child: Column(
-                      children: [
-                        Expanded(
-                            flex: 5, child: _collageTile(outfit, items[2], 3)),
-                        const SizedBox(height: 8),
-                        Expanded(
-                          flex: 4,
-                          child: Row(
-                            children: [
-                              Expanded(
-                                  child: _collageTile(outfit, items[3], 4)),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                  child: _collageTile(outfit, items[4], 5)),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            SizedBox(
-              height: 310,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Left column: Top + Bottom stacked seamlessly
-                  Expanded(
-                    flex: 5,
-                    child: Column(
-                      children: [
-                        Expanded(
-                            flex: 5, child: _collageTile(outfit, items[0], 1)),
-                        const SizedBox(height: 8),
-                        Expanded(
-                            flex: 5, child: _collageTile(outfit, items[1], 2)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Right column: Footwear + Accessory stacked cleanly
-                  Expanded(
-                    flex: 4,
-                    child: Column(
-                      children: [
-                        Expanded(
-                            flex: 5, child: _collageTile(outfit, items[2], 3)),
-                        const SizedBox(height: 8),
-                        Expanded(
-                            flex: 4, child: _collageTile(outfit, items[3], 4)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 8) / 2;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: items
+                    .asMap()
+                    .entries
+                    .map((entry) => SizedBox(
+                          width: entry.value.isRequested
+                              ? constraints.maxWidth
+                              : width,
+                          height: entry.value.isRequested ? 220 : 164,
+                          child: _collageTile(
+                              outfit, entry.value, entry.key + 1,
+                              isHero: entry.value.isRequested),
+                        ))
+                    .toList(),
+              );
+            },
+          ),
 
           const SizedBox(height: 12),
 
@@ -784,6 +870,22 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                 ),
               ),
             ),
+            if (item.isRequested)
+              Positioned(
+                top: 36,
+                left: 7,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(
+                      color: _wine, borderRadius: BorderRadius.circular(999)),
+                  child: const Text('You asked for',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900)),
+                ),
+              ),
             if (item.isNew)
               Positioned(
                 top: 7,
@@ -912,9 +1014,9 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (pinNo == 1) ...[
+                if (item.isRequested || pinNo == 1) ...[
                   const Text(
-                    'STARTING PIECE',
+                    'YOU ASKED FOR',
                     style: TextStyle(
                       fontSize: 8,
                       letterSpacing: 0.7,

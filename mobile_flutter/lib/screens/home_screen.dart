@@ -245,8 +245,18 @@ class _HomeScreenState extends State<HomeScreen> {
   String _displayTrendDate(String isoDate) {
     final parsed = DateTime.parse(isoDate);
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
     ];
     return '${parsed.day} ${months[parsed.month - 1]} ${parsed.year}';
   }
@@ -276,7 +286,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 ),
                 TextButton(
-                  onPressed: () => setState(() => _trendsFuture = _api.loadTrends()),
+                  onPressed: () =>
+                      setState(() => _trendsFuture = _api.loadTrends()),
                   child: const Text('Retry'),
                 ),
               ],
@@ -293,7 +304,8 @@ class _HomeScreenState extends State<HomeScreen> {
           }
 
           final feed = snapshot.data!;
-          final visible = _gender == null ? feed.trends : feed.forGender(_gender!);
+          final visible =
+              _gender == null ? feed.trends : feed.forGender(_gender!);
           if (visible.isEmpty) return const SizedBox.shrink();
 
           return Column(
@@ -305,7 +317,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Expanded(
                     child: Text(
                       'Trending now',
-                      style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+                      style:
+                          TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                     ),
                   ),
                   Text(
@@ -374,7 +387,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             onPressed: () =>
                                 _openTrendStore('source', trend.sourceUrl),
                             style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(horizontal: 2),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 2),
                               minimumSize: const Size(0, 26),
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
@@ -397,11 +411,14 @@ class _HomeScreenState extends State<HomeScreen> {
                                 onPressed: () =>
                                     _openTrendStore(entry.key, entry.value),
                                 style: TextButton.styleFrom(
-                                  padding: const EdgeInsets.symmetric(horizontal: 7),
+                                  padding:
+                                      const EdgeInsets.symmetric(horizontal: 7),
                                   minimumSize: const Size(0, 30),
-                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
                                 ),
-                                child: Text(entry.key, style: const TextStyle(fontSize: 10)),
+                                child: Text(entry.key,
+                                    style: const TextStyle(fontSize: 10)),
                               );
                             }).toList(),
                           ),
@@ -467,6 +484,23 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       if (!mounted) return;
       setState(() => _loading = false);
+      if (resp.outfits.isEmpty) {
+        await showDialog<void>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('No exact match yet'),
+            content: Text(resp.clarificationQuestion ??
+                'No products match these filters. Edit the request, occasion or budget and try again.'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Edit request'),
+              ),
+            ],
+          ),
+        );
+        return;
+      }
       Navigator.push(
         context,
         MaterialPageRoute(
@@ -489,11 +523,18 @@ class _HomeScreenState extends State<HomeScreen> {
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: const Text('Who are you shopping for?'),
-          content: const Text('The clothing item alone does not determine gender.'),
+          content:
+              const Text('The clothing item alone does not determine gender.'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'Men'), child: const Text('Men')),
-            FilledButton(onPressed: () => Navigator.pop(dialogContext, 'Women'), child: const Text('Women')),
+            TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancel')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'Men'),
+                child: const Text('Men')),
+            FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, 'Women'),
+                child: const Text('Women')),
           ],
         ),
       );
@@ -668,8 +709,8 @@ class _HomeScreenState extends State<HomeScreen> {
                             ButtonSegment(value: 'Men', label: Text('Men')),
                           ],
                           selected: _gender == null ? <String>{} : {_gender!},
-                          onSelectionChanged: (s) =>
-                              setState(() => _gender = s.isEmpty ? null : s.first),
+                          onSelectionChanged: (s) => setState(
+                              () => _gender = s.isEmpty ? null : s.first),
                         ),
                       ),
                       const Padding(
@@ -682,8 +723,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(height: 12),
                       SegmentedButton<String>(
                         segments: const [
-                          ButtonSegment(value: 'build', label: Text('Build My Look')),
-                          ButtonSegment(value: 'complete', label: Text('Complete looks')),
+                          ButtonSegment(
+                              value: 'build', label: Text('Build My Look')),
+                          ButtonSegment(
+                              value: 'complete', label: Text('Complete looks')),
                         ],
                         selected: {_flowMode},
                         onSelectionChanged: (selection) =>
@@ -706,15 +749,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                       _label('Pick an occasion'),
-                      GridView.count(
-                        crossAxisCount: 4,
-                        shrinkWrap: true,
-                        padding: EdgeInsets.zero,
-                        physics: const NeverScrollableScrollPhysics(),
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.85,
-                        children: _quickVibes.map(_occasion).toList(),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: _quickVibes
+                              .map((vibe) => Padding(
+                                    padding: const EdgeInsets.only(right: 8),
+                                    child: SizedBox(
+                                        width: 84,
+                                        height: 88,
+                                        child: _occasion(vibe)),
+                                  ))
+                              .toList(),
+                        ),
                       ),
                       _label('Budget: ₹${_budget.round()}'),
                       Slider(
@@ -758,15 +805,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             border: OutlineInputBorder(),
                           ),
                           items: const [
-                            DropdownMenuItem(value: 'auto', child: Text('Auto — complete outfit')),
-                            DropdownMenuItem(value: 'top', child: Text('Top / shirt')),
-                            DropdownMenuItem(value: 'bottom', child: Text('Jeans / skirt / trousers')),
-                            DropdownMenuItem(value: 'footwear', child: Text('Shoes / footwear')),
-                            DropdownMenuItem(value: 'onepiece', child: Text('Dress / one-piece')),
-                            DropdownMenuItem(value: 'outerwear', child: Text('Jacket / outerwear')),
+                            DropdownMenuItem(
+                                value: 'auto',
+                                child: Text('Auto — complete outfit')),
+                            DropdownMenuItem(
+                                value: 'top', child: Text('Top / shirt')),
+                            DropdownMenuItem(
+                                value: 'bottom',
+                                child: Text('Jeans / skirt / trousers')),
+                            DropdownMenuItem(
+                                value: 'footwear',
+                                child: Text('Shoes / footwear')),
+                            DropdownMenuItem(
+                                value: 'onepiece',
+                                child: Text('Dress / one-piece')),
+                            DropdownMenuItem(
+                                value: 'outerwear',
+                                child: Text('Jacket / outerwear')),
                           ],
                           onChanged: (value) {
-                            if (value != null) setState(() => _buildAround = value);
+                            if (value != null) {
+                              setState(() => _buildAround = value);
+                            }
                           },
                         ),
                         const SizedBox(height: 4),
