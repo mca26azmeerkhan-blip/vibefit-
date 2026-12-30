@@ -11,7 +11,7 @@ import pandas as pd
 from fastapi import HTTPException
 
 import occasion_rules as occ_rules
-from engine import COLOR_RGB, VibeFitEngine, explicitly_requests_special_accessory, explicit_style_vibe, normalize_prompt_text, requested_anchor_slot, requested_items_from_prompt, requested_types_by_slot
+from engine import COLOR_RGB, VibeFitEngine, explicitly_requests_special_accessory, explicit_style_vibe, excluded_article_types_from_prompt, normalize_prompt_text, requested_anchor_slot, requested_items_from_prompt, requested_types_by_slot
 from schemas import (
     BuildLookIntent,
     BuildLookOption,
@@ -186,7 +186,7 @@ class BuildLookService:
             color_override=normalize_color(request.preferred_color) if request.preferred_color else None,
         )
         asked = requested_types_by_slot(normalized)
-        requested_items = requested_items_from_prompt(normalized)
+        requested_items = requested_items_from_prompt(normalized, gender=gender)
         for item in requested_items:
             asked.setdefault(item.slot, set()).update(item.article_types)
         anchor_slot = requested_anchor_slot(normalized)
@@ -222,6 +222,7 @@ class BuildLookService:
             anchor_article_types=sorted(asked.get(anchor_slot, set())) if anchor_slot else [],
             explicit_types_by_slot={slot: sorted(types) for slot, types in asked.items()},
             requested_items=requested_items,
+            excluded_article_types=sorted(excluded_article_types_from_prompt(normalized)),
             occasion=occasion,
             venue=venue,
             style_vibe=parsed_style,
@@ -237,10 +238,18 @@ class BuildLookService:
             if gender and anchor_slot else None
         )
         gaps = self._gaps(gender, relevant_types) if gender and relevant_types else []
+        no_item_no_context = not requested_items and not has_context
+        question = (
+            "What occasion are you dressing for?"
+            if no_item_no_context
+            else "Are you shopping for Men or Women?"
+            if gender is None
+            else None
+        )
         return BuildLookParseResponse(
             intent=intent,
             needs_gender=gender is None,
-            clarification_question="Are you shopping for Men or Women?" if gender is None else None,
+            clarification_question=question,
             available_types_by_slot=self._available_by_slot(gender),
             catalogue_gaps=gaps,
         )
@@ -264,7 +273,7 @@ class BuildLookService:
             for slot, types in requested_types_by_slot(normalize_prompt_text(intent.raw_query)).items()
             if types
         }
-        for item in intent.requested_items or requested_items_from_prompt(intent.raw_query):
+        for item in intent.requested_items or requested_items_from_prompt(intent.raw_query, gender=intent.gender):
             if item.article_types:
                 result.setdefault(item.slot, set()).update(item.article_types)
         return result
@@ -278,6 +287,8 @@ class BuildLookService:
         frame = self.engine._apply_gender_type_rules(frame, gender, explicit)
         night = bool(re.search(r"\b(?:night|evening|sunset|after dark)\b", intent.raw_query.lower()))
         frame = self.engine._filter_by_occasion_rules(frame, intent.occasion, intent.venue, night=night)
+        if intent.excluded_article_types:
+            frame = frame[~frame["articleType"].isin(set(intent.excluded_article_types))]
         blocked = set(self.rules.get("occasion_blocked_types", {}).get(intent.venue, []))
         if intent.venue in self.rules.get("solemn_venues", []):
             frame = frame[frame["slot"] != "accessory"]
@@ -302,17 +313,48 @@ class BuildLookService:
         domain = host[4:] if host.startswith("www.") else host
         return f"https://www.google.com/search?q={quote_plus('site:' + domain + ' ' + title)}"
 
-    def _card(self, idx: int, *, is_requested: bool = False) -> ProductCard:
+    def _card(self, idx: int, intent: Optional[BuildLookIntent] = None, *, is_requested: bool = False) -> ProductCard:
         card = self.engine._row_to_card(idx, self.base_url)
         row = self.engine.cat_df.loc[idx]
-        return card.model_copy(update={
+        owner = self._owned_request(idx, intent) if intent else None
+        update = {
             "buy_url": self._search_link(row),
             "price_is_estimate": True,
             "link_kind": "store_search",
-            "is_requested": is_requested,
-        })
+            "is_requested": is_requested and owner is None,
+            "is_owned": owner is not None,
+        }
+        if owner:
+            update.update({
+                "name": f"Your {owner.label}",
+                "price_inr": 0,
+                "price_is_estimate": False,
+                "buy_url": "",
+                "image_url": "",
+                "platform": "Your wardrobe",
+                "link_kind": "product",
+                "item_only_note": "Yours",
+            })
+        return card.model_copy(update=update)
+
+    def _owned_request(self, idx: int, intent: Optional[BuildLookIntent]):
+        if intent is None:
+            return None
+        row = self.engine.cat_df.loc[idx]
+        return next((
+            request for request in intent.requested_items
+            if request.is_owned
+            and request.slot == str(row["slot"])
+            and (not request.article_types or str(row["articleType"]) in request.article_types)
+            and (not request.color or str(row["baseColour"]) == request.color)
+        ), None)
+
+    def _is_owned(self, idx: int, intent: BuildLookIntent) -> bool:
+        return self._owned_request(idx, intent) is not None
 
     def _is_requested(self, idx: int, intent: BuildLookIntent) -> bool:
+        if self._is_owned(idx, intent):
+            return False
         row = self.engine.cat_df.loc[idx]
         return any(
             request.slot == str(row["slot"])
@@ -398,6 +440,8 @@ class BuildLookService:
         article_types: Optional[set[str]] = None,
         exclude_ids: Optional[set[int]] = None,
         top_k: int = 5,
+        ignore_request_price_range: bool = False,
+        ignore_total_budget: bool = False,
     ) -> list[BuildLookOption]:
         frame = self._eligible_frame(intent)
         allowed = set(self.rules.get("gender_allowed_types", {}).get(intent.gender, {}).get(slot, []))
@@ -416,14 +460,19 @@ class BuildLookService:
         frame = frame[(frame["slot"] == slot) & frame["articleType"].isin(allowed)]
         if exclude_ids:
             frame = frame[~frame["id"].astype(int).isin(exclude_ids)]
-        selected_cost = sum(int(self.engine.cat_df.loc[idx, "price_inr"]) for idx in selected_indices)
+        selected_cost = sum(
+            int(self.engine.cat_df.loc[idx, "price_inr"])
+            for idx in selected_indices if not self._is_owned(idx, intent)
+        )
         remaining = intent.budget_inr - selected_cost
-        if remaining <= 0:
+        slot_requests = [item for item in intent.requested_items if item.slot == slot]
+        has_owned_item = any(item.is_owned for item in slot_requests)
+        if remaining <= 0 and not has_owned_item and not ignore_total_budget:
             return []
-        frame = frame[frame["price_inr"] <= remaining]
+        if not has_owned_item and not ignore_total_budget:
+            frame = frame[frame["price_inr"] <= remaining]
         if frame.empty:
             return []
-        slot_requests = [item for item in intent.requested_items if item.slot == slot]
         if slot_requests:
             exact_types = {article for item in slot_requests for article in item.article_types}
             if exact_types:
@@ -431,6 +480,13 @@ class BuildLookService:
             exact_colors = {item.color for item in slot_requests if item.color}
             if exact_colors:
                 frame = frame[frame["baseColour"].isin(exact_colors)]
+            if not ignore_request_price_range:
+                min_values = [item.min_price_inr for item in slot_requests if not item.is_owned and item.min_price_inr is not None]
+                max_values = [item.max_price_inr for item in slot_requests if not item.is_owned and item.max_price_inr is not None]
+                if min_values:
+                    frame = frame[frame["price_inr"] >= max(min_values)]
+                if max_values:
+                    frame = frame[frame["price_inr"] <= min(max_values)]
         requested_shirt = any(
             item.slot == "top" and set(item.article_types) & {"Shirts", "Tshirts"}
             for item in intent.requested_items
@@ -462,8 +518,9 @@ class BuildLookService:
         )[:top_k]
         return [
             BuildLookOption(
-                item=self._card(idx, is_requested=any(
+                item=self._card(idx, intent, is_requested=any(
                     request_item.slot == slot
+                    and not request_item.is_owned
                     and (not request_item.article_types or str(self.engine.cat_df.loc[idx, "articleType"]) in request_item.article_types)
                     and (not request_item.color or str(self.engine.cat_df.loc[idx, "baseColour"]) == request_item.color)
                     for request_item in intent.requested_items
@@ -479,21 +536,45 @@ class BuildLookService:
         requested_types = set(article_types)
         if slot == intent.anchor_slot and not requested_types:
             requested_types = set(intent.anchor_article_types)
+        slot_request = next((item for item in intent.requested_items if item.slot == slot), None)
+        owned_request = bool(slot_request and slot_request.is_owned)
         options = self._options(
             intent, slot, [], article_types=requested_types or None,
-            exclude_ids=set(exclude_ids), top_k=5,
+            exclude_ids=set(exclude_ids), top_k=1 if owned_request else 5,
         )
         relevant_types = {slot: requested_types}
         gaps = self._gaps(gender, relevant_types)
         message = None
+        nearest_price = None
         if not options:
-            exact_request = next((item for item in intent.requested_items if item.slot == slot and item.color), None)
-            message = (
-                f"No {exact_request.label} matches your current occasion and budget. Would you like to change the colour or adjust a filter?"
-                if exact_request else
-                f"The full catalogue has no match for {', '.join(gaps).lower()}."
-                if gaps else "No match for your occasion or budget."
-            )
+            price_request = next((item for item in intent.requested_items if item.slot == slot and item.min_price_inr is not None and item.max_price_inr is not None), None)
+            if price_request:
+                nearest_options = self._options(
+                    intent, slot, [], article_types=requested_types or None,
+                    exclude_ids=set(exclude_ids), top_k=10000,
+                    ignore_request_price_range=True, ignore_total_budget=True,
+                )
+                nearest = min(
+                    (option.item for option in nearest_options),
+                    key=lambda item: min(
+                        abs(item.price_inr - price_request.min_price_inr),
+                        abs(item.price_inr - price_request.max_price_inr),
+                    ),
+                    default=None,
+                )
+                if nearest:
+                    nearest_price = nearest.price_inr
+                    message = f"No {price_request.label} is between ₹{price_request.min_price_inr} and ₹{price_request.max_price_inr}. The nearest available price is ₹{nearest_price}."
+                else:
+                    message = f"No {price_request.label} is available in this catalogue."
+            else:
+                exact_request = next((item for item in intent.requested_items if item.slot == slot and item.color), None)
+                message = (
+                    f"No {exact_request.label} matches your current occasion and budget. Would you like to change the colour or adjust a filter?"
+                    if exact_request else
+                    f"The full catalogue has no match for {', '.join(gaps).lower()}."
+                    if gaps else "No match for your occasion or budget."
+                )
         exact_request = next((item for item in intent.requested_items if item.slot == slot and item.color), None)
         return BuildLookProductResponse(
             slot=slot,
@@ -504,6 +585,7 @@ class BuildLookService:
                 if not options and exact_request else None
             ),
             catalogue_gaps=gaps,
+            nearest_price_inr=nearest_price,
         )
 
     def _pairing_plan(self, anchor_idx: int, intent: BuildLookIntent) -> list[tuple[str, Optional[str]]]:
@@ -546,9 +628,11 @@ class BuildLookService:
             raise HTTPException(status_code=422, detail="A look can contain at most two accessories.")
         anchor_idx = self.engine.id_to_idx[anchor_id]
         base_frame = self._eligible_frame(intent)
-        full_gender_frame = self.engine.cat_df[
-            self.engine.cat_df["gender"].isin([gender, "Unisex"])
-        ]
+        full_gender_frame = self.engine._gender_full_frame(gender, self._prompt_types(intent))
+        if intent.excluded_article_types:
+            full_gender_frame = full_gender_frame[
+                ~full_gender_frame["articleType"].isin(set(intent.excluded_article_types))
+            ]
         plan = self._pairing_plan(anchor_idx, intent)
         anchor_article = str(self.engine.cat_df.loc[anchor_idx, "articleType"])
         article_type_rules = self.rules.get("article_pairing_types", {}).get(anchor_article, {})
@@ -617,7 +701,11 @@ class BuildLookService:
                 warnings.append(f"Your {self._article_label(article)} is outside the automatic {gender.lower()} item rules. You can keep it or change it.")
             elif item_id not in eligible_ids and not (named_gender_exception and str(row["baseColour"]) not in set(intent.excluded_colors)):
                 warnings.append(f"Your {self._article_label(article)} no longer fits the occasion or active filters. You can keep it or change it.")
-        if sum(int(self.engine.cat_df.loc[idx, "price_inr"]) for idx in selected_indices) > intent.budget_inr:
+        selected_cost = sum(
+            int(self.engine.cat_df.loc[idx, "price_inr"])
+            for idx in selected_indices if not self._is_owned(idx, intent)
+        )
+        if selected_cost > intent.budget_inr:
             warnings.append("Your selected items are over budget. You can keep them or change an item.")
         threshold = float(self.rules.get("compatibility_warning_threshold", 0.42))
         for left_pos, left in enumerate(selected_indices):
@@ -627,10 +715,10 @@ class BuildLookService:
                     left_name = self._article_label(str(self.engine.cat_df.loc[left, "articleType"]))
                     right_name = self._article_label(str(self.engine.cat_df.loc[right, "articleType"]))
                     warnings.append(f"Your {left_name} and {right_name} have a low compatibility score ({round(score * 100)}). You can keep them or change one item.")
-        total = sum(int(self.engine.cat_df.loc[idx, "price_inr"]) for idx in selected_indices)
+        total = selected_cost
         return BuildLookPairingsResponse(
             anchor_id=anchor_id,
-            selected_items=[self._card(idx, is_requested=self._is_requested(idx, intent)) for idx in selected_indices],
+            selected_items=[self._card(idx, intent, is_requested=self._is_requested(idx, intent)) for idx in selected_indices],
             categories=categories,
             total_inr=total,
             remaining_budget_inr=max(0, intent.budget_inr - total),
@@ -690,15 +778,18 @@ class BuildLookService:
                 already_filled_slots.add(category.slot)
 
         final_indices = self._indices_from_ids(selected_ids)
-        total = sum(int(self.engine.cat_df.loc[idx, "price_inr"]) for idx in final_indices)
+        total = sum(
+            int(self.engine.cat_df.loc[idx, "price_inr"])
+            for idx in final_indices if not self._is_owned(idx, intent)
+        )
         warnings = list(pairs.warnings)
         if total > intent.budget_inr:
             warnings.append("The items you selected already exceed the budget. Your picks were kept; remove or change an item to get back within budget.")
         message = "Your picks are kept. Suitable empty categories were filled." if added_ids else "Your picks are kept. No additional items fit all active rules and budget."
         return CompleteBuildLookResponse(
-            selected_items=[self._card(idx, is_requested=self._is_requested(idx, intent)) for idx in final_indices],
+            selected_items=[self._card(idx, intent, is_requested=self._is_requested(idx, intent)) for idx in final_indices],
             added_items=[
-                self._card(self.engine.id_to_idx[item_id], is_requested=self._is_requested(self.engine.id_to_idx[item_id], intent))
+                self._card(self.engine.id_to_idx[item_id], intent, is_requested=self._is_requested(self.engine.id_to_idx[item_id], intent))
                 for item_id in added_ids
             ],
             missing_categories=sorted(set(missing)),

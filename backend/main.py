@@ -12,7 +12,8 @@ from fastapi.responses import FileResponse, Response
 from PIL import Image, ImageDraw, ImageFont
 
 from build_look import BuildLookService, prompt_gender
-from engine import COLOR_RGB, VibeFitEngine, requested_types_by_slot
+import occasion_rules as occ_rules
+from engine import COLOR_RGB, VENUE_HINTS, VibeFitEngine, requested_items_from_prompt, requested_types_by_slot
 from schemas import (
     BuildLookPairingsRequest,
     BuildLookPairingsResponse,
@@ -194,6 +195,28 @@ def recommend(req: RecommendRequest, request: Request):
         )
     base_url = str(request.base_url).rstrip("/")
     effective_gender = req.gender or prompt_gender(req.query)
+    has_named_item = bool(requested_types_by_slot(req.query) or requested_items_from_prompt(req.query))
+    has_occasion = (
+        occ_rules.detect(req.query) is not None
+        or bool(occ_rules.KNOWN.search(req.query))
+        or any(occ_rules.has_word(req.query, word) for word in VENUE_HINTS)
+    )
+    if not has_named_item and not has_occasion:
+        intent = engine.parse_intent(
+            query=req.query,
+            gender_override=effective_gender or "Women",
+            budget_override=req.budget_inr,
+            color_override=req.preferred_color,
+            accessory_mode=req.accessory_mode,
+            build_around=req.build_around,
+            requested_items_override=req.requested_items,
+        ).model_copy(update={"gender": effective_gender})
+        return RecommendResponse(
+            intent=intent,
+            outfits=[],
+            using_trained_models=engine.using_trained_models,
+            clarification_question="What occasion are you dressing for?",
+        )
     if effective_gender is None:
         # Parse non-gender fields for the reply, but don't run product filters
         # against a guessed gender when the user has not selected one.
@@ -224,6 +247,45 @@ def recommend(req: RecommendRequest, request: Request):
         requested_items_override=req.requested_items,
     )
     if not outfits:
+        price_request = next((
+            item for item in intent.requested_items
+            if item.min_price_inr is not None or item.max_price_inr is not None
+        ), None)
+        if price_request:
+            explicit_types = requested_types_by_slot(req.query)
+            frame = engine._gender_full_frame(intent.gender, explicit_types)
+            frame = engine._apply_gender_type_rules(frame, intent.gender, explicit_types)
+            frame = engine._filter_by_occasion_rules(frame, intent.occasion, intent.venue)
+            if intent.excluded_article_types:
+                frame = frame[~frame["articleType"].isin(set(intent.excluded_article_types))]
+            frame = frame[
+                frame["slot"].eq(price_request.slot)
+                & frame["articleType"].isin(price_request.article_types)
+            ]
+            if price_request.color:
+                frame = frame[frame["baseColour"].eq(price_request.color)]
+            low = price_request.min_price_inr or 0
+            high = price_request.max_price_inr if price_request.max_price_inr is not None else 50000
+            in_band = frame[frame["price_inr"].between(low, high)]
+            if frame.empty or in_band.empty:
+                distance = (frame["price_inr"].clip(lower=low, upper=high) - frame["price_inr"]).abs()
+                if frame.empty:
+                    nearest_price = None
+                else:
+                    nearest_price = int(frame.loc[distance.idxmin(), "price_inr"])
+            else:
+                nearest_price = None
+            if nearest_price is not None:
+                range_text = f"₹{low:,}–₹{high:,}"
+                return RecommendResponse(
+                    intent=intent,
+                    outfits=[],
+                    using_trained_models=engine.using_trained_models,
+                    clarification_question=(
+                        f"No {price_request.label} fits {range_text}. "
+                        f"The nearest available price is ₹{nearest_price:,}."
+                    ),
+                )
         exact = next((item for item in intent.requested_items if item.color), None)
         if exact:
             return RecommendResponse(
@@ -273,6 +335,7 @@ def swap(req: SwapRequest, request: Request):
         item_id_to_swap=req.item_id_to_swap,
         excluded_colors=req.excluded_colors,
         requested_items=req.requested_items,
+        excluded_article_types=req.excluded_article_types,
     )
     return SwapResponse(
         slot_swapped=req.slot_to_swap,

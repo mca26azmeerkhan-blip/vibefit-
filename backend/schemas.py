@@ -30,6 +30,17 @@ class RequestedItem(BaseModel):
     article_types: List[str] = Field(default_factory=list, max_length=12)
     color: Optional[str] = Field(None, max_length=40)
     label: str = Field(..., min_length=1, max_length=80)
+    is_owned: bool = False
+    min_price_inr: Optional[int] = Field(None, ge=0, le=50000)
+    max_price_inr: Optional[int] = Field(None, ge=0, le=50000)
+
+    @field_validator("max_price_inr")
+    @classmethod
+    def price_range_is_valid(cls, value: Optional[int], info):
+        minimum = info.data.get("min_price_inr")
+        if value is not None and minimum is not None and minimum > value:
+            raise ValueError("min_price_inr cannot exceed max_price_inr")
+        return value
 
 
 class RecommendRequest(BaseModel):
@@ -68,6 +79,7 @@ class SwapRequest(BaseModel):
     item_id_to_swap: Optional[int] = Field(None, description="Exact board item to replace; disambiguates repeated accessory slots.")
     exclude_ids: List[int] = Field(default_factory=list)
     excluded_colors: List[str] = Field(default_factory=list)
+    excluded_article_types: List[str] = Field(default_factory=list)
     requested_items: List[RequestedItem] = Field(default_factory=list, max_length=8)
     top_k: int = Field(5, ge=1, le=10)
 
@@ -103,6 +115,7 @@ class ProductCard(BaseModel):
     price_is_estimate: bool = False
     link_kind: Literal["product", "store_search"] = "product"
     is_requested: bool = False
+    is_owned: bool = False
 
 
 class BuildLookIntent(BaseModel):
@@ -113,6 +126,7 @@ class BuildLookIntent(BaseModel):
     anchor_article_types: List[str] = Field(default_factory=list)
     explicit_types_by_slot: dict[str, List[str]] = Field(default_factory=dict)
     requested_items: List[RequestedItem] = Field(default_factory=list, max_length=8)
+    excluded_article_types: List[str] = Field(default_factory=list, max_length=20)
     occasion: Occasion = "casual"
     venue: Venue = "general"
     style_vibe: StyleVibe = "minimal"
@@ -159,6 +173,7 @@ class BuildLookProductResponse(BaseModel):
     message: Optional[str] = None
     clarification_question: Optional[str] = None
     catalogue_gaps: List[str] = Field(default_factory=list)
+    nearest_price_inr: Optional[int] = None
 
 
 class BuildLookPairingsRequest(BaseModel):
@@ -226,6 +241,7 @@ class ParsedIntent(BaseModel):
     allowed_usages: List[Usage]
     preferred_color: Optional[str] = None
     requested_items: List[RequestedItem] = Field(default_factory=list, max_length=8)
+    excluded_article_types: List[str] = Field(default_factory=list, max_length=20)
     excluded_colors: List[str] = Field(default_factory=list)
     budget_inr: int = Field(ge=500, le=50000)
     accessory_mode: AccessoryMode = "auto"

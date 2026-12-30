@@ -22,6 +22,14 @@
       "accessory": ["Earrings", "Bangle", "Necklace and Chains", "Pendant", "Watches", "Handbags", "Sunglasses", "Belts"]
     }
   },
+  "gender_forbidden_types": {
+    "Men": ["Kurtis"],
+    "Women": ["Sherwani", "Nehru Jackets"]
+  },
+  "gender_forbidden_title_cues": {
+    "Men": ["women", "woman", "ladies", "girls"],
+    "Women": ["men", "man", "gentlemen", "boys"]
+  },
   "anchor_pairings": {
     "top": ["bottom", "outerwear", "footwear", "accessory"],
     "bottom": ["top", "outerwear", "footwear", "accessory"],

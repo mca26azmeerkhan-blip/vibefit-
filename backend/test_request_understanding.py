@@ -9,7 +9,7 @@ if str(BACKEND) not in sys.path:
     sys.path.insert(0, str(BACKEND))
 
 from build_look import BuildLookService
-from engine import VibeFitEngine
+from engine import VibeFitEngine, requested_items_from_prompt
 from main import engine as api_engine, recommend as recommend_endpoint, swap as swap_endpoint
 from schemas import BuildLookParseRequest, RecommendRequest, SwapRequest
 
@@ -179,6 +179,202 @@ class RequestUnderstandingTests(unittest.TestCase):
         footwear = next(item for item in outfits[0].items if item.slot == "footwear")
         self.assertIsNone(re.search(r"\b(?:clogs?|slides?)\b", footwear.name.lower()))
         self.assertFalse(any(re.search(r"\b(?:mangalsutra|anklet)\b", name) for name in names))
+
+    def test_owned_shirt_is_yours_and_does_not_cost_or_count_as_requested(self):
+        _, outfits = self.engine.recommend(
+            "i have blue shirt, what can I wear with it",
+            "http://localhost:8000", gender_override="Men",
+            budget_override=10000, n_outfits=1,
+        )
+        self.assertTrue(outfits)
+        owned = next(item for item in outfits[0].items if item.article_type == "Shirts")
+        self.assertTrue(getattr(owned, "is_owned", False), "I have must identify a wardrobe item")
+        self.assertFalse(owned.is_requested)
+        self.assertEqual(owned.price_inr, 0)
+        self.assertEqual(outfits[0].total_inr, sum(item.price_inr for item in outfits[0].items))
+
+        _, typo_outfits = self.engine.recommend(
+            "i have bule shirt tell me the things i can wear with it",
+            "http://localhost:8000", gender_override="Men",
+            budget_override=10000, n_outfits=1,
+        )
+        typo_owned = next(item for item in typo_outfits[0].items if item.article_type == "Shirts")
+        self.assertTrue(typo_owned.is_owned)
+        self.assertEqual(typo_owned.base_color, "Blue")
+        self.assertFalse(typo_owned.is_requested)
+        self.assertEqual(typo_owned.price_inr, 0)
+
+    def test_owned_jeans_are_not_priced_and_the_suggested_top_is_not_requested(self):
+        _, outfits = self.engine.recommend(
+            "i have blue jeans what top to wear",
+            "http://localhost:8000", gender_override="Women",
+            budget_override=10000, n_outfits=1,
+        )
+        self.assertTrue(outfits)
+        jeans = next(item for item in outfits[0].items if item.article_type == "Jeans")
+        top = next(item for item in outfits[0].items if item.slot == "top")
+        self.assertTrue(getattr(jeans, "is_owned", False))
+        self.assertEqual(jeans.price_inr, 0)
+        self.assertFalse(top.is_requested, "a suggested top must not be tagged as user-requested")
+
+    def test_owned_black_skirt_is_not_priced_and_gets_appropriate_pairings(self):
+        intent, outfits = self.engine.recommend(
+            "i have a black skirt, what goes with it",
+            "http://localhost:8000", gender_override="Women",
+            budget_override=10000, n_outfits=1,
+        )
+        self.assertTrue(outfits)
+        skirt = next(item for item in outfits[0].items if item.article_type == "Skirts")
+        self.assertTrue(skirt.is_owned)
+        self.assertEqual(skirt.base_color, "Black")
+        self.assertEqual(skirt.price_inr, 0)
+        self.assertFalse(skirt.is_requested)
+        self.assertTrue(any(item.slot == "top" for item in outfits[0].items))
+        self.assertLessEqual(outfits[0].total_inr, intent.budget_inr)
+
+    def test_without_skirt_blocks_it_from_looks_pairings_and_swaps(self):
+        _, outfits = self.engine.recommend(
+            "pink top without skirt", "http://localhost:8000",
+            gender_override="Women", budget_override=10000, n_outfits=1,
+        )
+        self.assertTrue(outfits)
+        self.assertTrue(all(item.article_type != "Skirts" for item in outfits[0].items))
+        parsed = self.build_look.parse(BuildLookParseRequest(
+            query="pink top without skirt", gender="Women", budget_inr=10000,
+        )).intent
+        tops = self.build_look.products(parsed, "top", ["Tops"], []).options
+        self.assertTrue(tops)
+        pairs = self.build_look.pairings(parsed, tops[0].item.id, [tops[0].item.id])
+        self.assertTrue(all(
+            option.item.article_type != "Skirts"
+            for category in pairs.categories for option in category.options
+        ))
+        intent, outfits = self.engine.recommend(
+            "pink top without skirt", "http://localhost:8000",
+            gender_override="Women", budget_override=10000, n_outfits=1,
+        )
+        current_bottom = next(item for item in outfits[0].items if item.slot == "bottom")
+        swapped = swap_endpoint(
+            SwapRequest(
+                gender="Women", occasion=intent.occasion, venue=intent.venue,
+                formality_target=intent.formality_target, budget_inr=10000,
+                allowed_usages=intent.allowed_usages,
+                outfit_item_ids=[item.id for item in outfits[0].items],
+                slot_to_swap="bottom", item_id_to_swap=current_bottom.id,
+                requested_items=intent.requested_items,
+                excluded_article_types=["Skirts"],
+            ),
+            SimpleNamespace(base_url="http://localhost:8000/"),
+        )
+        self.assertTrue(all(candidate.item.article_type != "Skirts" for candidate in swapped.candidates))
+
+    def test_gender_semantics_block_kurtis_for_men_even_when_catalogue_says_women(self):
+        _, outfits = self.engine.recommend(
+            "kurta for shaadi", "http://localhost:8000",
+            gender_override="Men", budget_override=10000, n_outfits=1,
+        )
+        self.assertTrue(all(
+            item.gender in {"Men", "Unisex"} and item.article_type != "Kurtis"
+            for outfit in outfits for item in outfit.items
+        ))
+        _, women_outfits = self.engine.recommend(
+            "kurti for shaadi", "http://localhost:8000",
+            gender_override="Women", budget_override=10000, n_outfits=1,
+        )
+        self.assertTrue(all(
+            item.gender in {"Women", "Unisex"}
+            for outfit in women_outfits for item in outfit.items
+        ))
+
+    def test_gender_guard_rejects_wrongly_labelled_gendered_catalogue_rows(self):
+        import pandas as pd
+
+        men_bad = pd.DataFrame([{
+            "gender": "Men", "articleType": "Kurtis", "slot": "top",
+            "productDisplayName": "Kurti incorrectly labelled Men",
+        }])
+        women_bad = pd.DataFrame([{
+            "gender": "Women", "articleType": "Sherwani", "slot": "outerwear",
+            "productDisplayName": "Sherwani incorrectly labelled Women",
+        }])
+        self.assertTrue(self.engine._gender_catalogue_frame(men_bad, "Men").empty)
+        self.assertTrue(self.engine._gender_catalogue_frame(women_bad, "Women").empty)
+
+    def test_hinglish_colour_words_are_exact_per_item(self):
+        expected = {"kala": "Black", "neela": "Blue", "safed": "White", "lal": "Red", "hara": "Green", "peela": "Yellow"}
+        for word, color in expected.items():
+            with self.subTest(word=word):
+                items = requested_items_from_prompt(f"mujhe {word} kurta chahiye")
+                self.assertTrue(items)
+                self.assertEqual(items[0].color, color)
+
+    def test_hinglish_black_kurta_does_not_infer_a_sports_occasion(self):
+        response = recommend_endpoint(
+            RecommendRequest(
+                query="mujhe kala kurta chahiye", gender="Men",
+                budget_inr=10000, n_outfits=1,
+            ),
+            SimpleNamespace(base_url="http://localhost:8000/"),
+        )
+        self.assertEqual(response.intent.occasion, "casual")
+        if response.outfits:
+            kurta = next(item for item in response.outfits[0].items if item.slot == "top")
+            self.assertEqual(kurta.article_type, "Kurtas")
+            self.assertEqual(kurta.base_color, "Black")
+        else:
+            self.assertIn("no black kurta", (response.clarification_question or "").lower())
+
+    def test_item_price_band_filters_each_requested_product_and_reports_nearest(self):
+        parsed = self.build_look.parse(BuildLookParseRequest(
+            query="women skirt between 500 and 1000", gender="Women", budget_inr=5000,
+        )).intent
+        skirt = next(item for item in parsed.requested_items if item.slot == "bottom")
+        self.assertEqual(getattr(skirt, "min_price_inr", None), 500)
+        self.assertEqual(getattr(skirt, "max_price_inr", None), 1000)
+        self.assertEqual(parsed.budget_inr, 5000, "item range must not replace the outfit budget")
+        response = self.build_look.products(parsed, "bottom", ["Skirts"], [])
+        self.assertTrue(response.options)
+        self.assertTrue(all(500 <= option.item.price_inr <= 1000 for option in response.options))
+
+        no_match = self.build_look.parse(BuildLookParseRequest(
+            query="women skirt between 501 and 502", gender="Women", budget_inr=5000,
+        )).intent
+        nearest = self.build_look.products(no_match, "bottom", ["Skirts"], [])
+        self.assertFalse(nearest.options)
+        self.assertIn("nearest", (nearest.message or "").lower())
+        self.assertRegex(nearest.message or "", r"\d")
+
+        api_response = recommend_endpoint(
+            RecommendRequest(query="women skirt between 500 and 1000", gender="Women", budget_inr=5000, n_outfits=1),
+            SimpleNamespace(base_url="http://localhost:8000/"),
+        )
+        self.assertTrue(api_response.outfits)
+        api_skirt = next(item for item in api_response.outfits[0].items if item.slot == "bottom")
+        self.assertEqual(api_skirt.article_type, "Skirts")
+        self.assertTrue(500 <= api_skirt.price_inr <= 1000)
+
+    def test_vague_request_asks_for_occasion_but_item_request_only_asks_gender(self):
+        try:
+            response = recommend_endpoint(
+                RecommendRequest(query="something nice", gender="Men", budget_inr=5000, n_outfits=1),
+                SimpleNamespace(base_url="http://localhost:8000/"),
+            )
+        except Exception as exc:
+            self.fail(f"vague request should return an occasion question, got {exc}")
+        self.assertTrue(response.clarification_question)
+        self.assertIn("occasion", response.clarification_question.lower())
+        item_without_gender = recommend_endpoint(
+            RecommendRequest(query="blue shirt", budget_inr=5000, n_outfits=1),
+            SimpleNamespace(base_url="http://localhost:8000/"),
+        )
+        self.assertEqual(
+            item_without_gender.clarification_question,
+            "Are you shopping for Men or Women?",
+        )
+        build_vague = self.build_look.parse(BuildLookParseRequest(
+            query="something nice", budget_inr=5000,
+        ))
+        self.assertEqual(build_vague.clarification_question, "What occasion are you dressing for?")
 
 
 if __name__ == "__main__":

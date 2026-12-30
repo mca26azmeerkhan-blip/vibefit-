@@ -135,6 +135,7 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
   final List<Map<String, dynamic>> _undo = [];
   bool _loading = true;
   String? _error;
+  String? _clarificationQuestion;
 
   @override
   void initState() {
@@ -178,6 +179,7 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
       if (!mounted) return;
       setState(() {
         _intent = result.intent;
+        _clarificationQuestion = result.clarificationQuestion;
         _availableTypes = result.availableTypesBySlot;
         _gaps = result.catalogueGaps;
         _budgetController.text = '${result.intent.budgetInr}';
@@ -236,6 +238,7 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
           budgetInr: previousIntent?.budgetInr,
           season: previousIntent?.season,
         );
+        _clarificationQuestion = result.clarificationQuestion;
         _availableTypes = result.availableTypesBySlot;
         _gaps = result.catalogueGaps;
       });
@@ -810,8 +813,13 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
               SizedBox(
                 height: 104,
                 width: double.infinity,
-                child: ProductImage(
-                    imageUrl: item.imageUrl, semanticLabel: item.name),
+                child: item.isOwned
+                    ? const Center(
+                        child: Text('Yours',
+                            style: TextStyle(
+                                color: _wine, fontWeight: FontWeight.w900)))
+                    : ProductImage(
+                        imageUrl: item.imageUrl, semanticLabel: item.name),
               ),
               if (item.isRequested)
                 const Text('You asked for',
@@ -819,6 +827,10 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
                         color: _wine,
                         fontSize: 10,
                         fontWeight: FontWeight.w900)),
+              if (item.isOwned)
+                const Text('Yours',
+                    style: TextStyle(
+                        color: _wine, fontSize: 10, fontWeight: FontWeight.w900)),
               if (item.isNew)
                 const Text('New',
                     style: TextStyle(
@@ -836,7 +848,9 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                       fontSize: 12, fontWeight: FontWeight.w700)),
-              Text('${item.baseColor} · Est. ₹${item.priceInr}',
+              Text(item.isOwned
+                  ? 'Owned · ${item.baseColor}'
+                  : '${item.baseColor} · Est. ₹${item.priceInr}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 11, color: Colors.black54)),
@@ -845,16 +859,17 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontSize: 10, color: _wine)),
-              TextButton.icon(
-                onPressed: () => _openStore(item),
-                icon: const Icon(Icons.open_in_new, size: 14),
-                label: Text('Search ${item.platform}',
-                    overflow: TextOverflow.ellipsis),
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(0, 36),
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
+              if (!item.isOwned)
+                TextButton.icon(
+                  onPressed: () => _openStore(item),
+                  icon: const Icon(Icons.open_in_new, size: 14),
+                  label: Text('Search ${item.platform}',
+                      overflow: TextOverflow.ellipsis),
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(0, 36),
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                  ),
                 ),
-              ),
               const Spacer(),
               SizedBox(
                 width: double.infinity,
@@ -1101,6 +1116,12 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
             Text(
                 'Parsed: ${intent.gender ?? 'gender needed'} · ${intent.anchorArticleTypes.isEmpty ? intent.anchorSlot ?? 'choose item' : intent.anchorArticleTypes.join(' / ')} · ${intent.occasion.replaceAll('_', ' ')} · up to ₹${intent.budgetInr}',
                 style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            if (_clarificationQuestion != null) ...[
+              const SizedBox(height: 6),
+              Text(_clarificationQuestion!,
+                  style: const TextStyle(
+                      color: _wine, fontWeight: FontWeight.w800)),
+            ],
             if (intent.requestedItems.isNotEmpty) ...[
               const SizedBox(height: 6),
               Wrap(
@@ -1136,7 +1157,9 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
           padding: const EdgeInsets.all(14),
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(anchor.isRequested ? 'You asked for' : 'Your starting item',
+            Text(anchor.isOwned
+                ? 'Yours'
+                : anchor.isRequested ? 'You asked for' : 'Your starting item',
                 style: const TextStyle(
                     fontSize: 17, fontWeight: FontWeight.w800, color: _wine)),
             ListTile(
@@ -1144,11 +1167,21 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
               leading: SizedBox(
                   width: 60,
                   height: 68,
-                  child: ProductImage(
-                      imageUrl: anchor.imageUrl, semanticLabel: anchor.name)),
+                  child: anchor.isOwned
+                      ? const Center(
+                          child: Text('Yours',
+                              style: TextStyle(
+                                  color: _wine,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w900)))
+                      : ProductImage(
+                          imageUrl: anchor.imageUrl,
+                          semanticLabel: anchor.name)),
               title: Text(anchor.name),
-              subtitle: Text('${anchor.baseColor} · Est. ₹${anchor.priceInr}'),
-              trailing: IconButton(
+              subtitle: Text(anchor.isOwned
+                  ? 'Owned · ${anchor.baseColor}'
+                  : '${anchor.baseColor} · Est. ₹${anchor.priceInr}'),
+              trailing: anchor.isOwned ? null : IconButton(
                   tooltip: 'Search ${anchor.platform}',
                   onPressed: () => _openStore(anchor),
                   icon: const Icon(Icons.open_in_new)),
@@ -1336,12 +1369,13 @@ class _BuildLookScreenState extends State<BuildLookScreen> {
                         imageUrl: item.imageUrl, semanticLabel: item.name)),
                 title: Text(item.name,
                     maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(
-                  '${item.isOlderCatalogue ? 'Older catalogue · ' : ''}'
-                  '${item.articleType} · Est. ₹${item.priceInr}',
-                ),
+                subtitle: Text(item.isOwned
+                    ? '${item.articleType} · Owned'
+                    : '${item.isOlderCatalogue ? 'Older catalogue · ' : ''}'
+                        '${item.articleType} · Est. ₹${item.priceInr}'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                  IconButton(
+                  if (!item.isOwned)
+                    IconButton(
                       tooltip: 'Search ${item.platform}',
                       onPressed: () => _openStore(item),
                       icon: const Icon(Icons.open_in_new)),

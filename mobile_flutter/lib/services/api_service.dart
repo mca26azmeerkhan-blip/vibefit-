@@ -192,6 +192,7 @@ class ApiService {
             'item_id_to_swap': itemIdToSwap,
             'exclude_ids': excludeIds,
             'excluded_colors': excludedColors,
+            'excluded_article_types': intent.excludedArticleTypes,
             'requested_items':
                 intent.requestedItems.map((item) => item.toJson()).toList(),
             'top_k': topK,

@@ -131,6 +131,12 @@ def normalize_prompt_text(query: str) -> str:
     """Normalize common fashion shorthand and typos without fuzzy guessing."""
     text = query.lower()
     aliases = (
+        (r"\bkala\b", "black"),
+        (r"\bneela\b", "blue"),
+        (r"\bsafed\b", "white"),
+        (r"\blal\b", "red"),
+        (r"\bhara\b", "green"),
+        (r"\bpeela\b", "yellow"),
         (r"\bbule\b", "blue"),
         (r"\bblak\b", "black"),
         (r"\btrowser(?:s)?\b", "trousers"),
@@ -180,7 +186,8 @@ def requested_types_by_slot(query: str) -> Dict[str, set[str]]:
         (r"\bjumpsuits?\b", "onepiece", {"Jumpsuit"}),
         (r"\b(?:one[- ]piece|swimsuit|cover[- ]?up)\b", "onepiece", {"Dresses", "Jumpsuit"}),
         (r"\b(?:saree|sari)\b", "onepiece", {"Sarees"}),
-        (r"\b(?:kurta|kurti)\b", "top", {"Kurtas", "Kurtis"}),
+        (r"\bkurta\b", "top", {"Kurtas"}),
+        (r"\bkurti\b", "top", {"Kurtis"}),
         (r"\bjackets?\b", "outerwear", {"Jackets"}),
         (r"\bblazers?\b", "outerwear", {"Blazers"}),
         (r"\bcoats?\b", "outerwear", {"Coats"}),
@@ -217,9 +224,31 @@ def requested_types_by_slot(query: str) -> Dict[str, set[str]]:
     ]
     result: Dict[str, set[str]] = {}
     for pattern, slot, types in matches:
-        if re.search(pattern, text):
+        for match in re.finditer(pattern, text):
+            # In prompts such as "I have jeans; what top should I wear?",
+            # the item after "what" is a requested suggestion, not a fixed
+            # product the user has selected.
+            prefix = text[max(0, match.start() - 16):match.start()]
+            suffix = text[match.end():match.end() + 32]
+            if re.search(r"\bwhat\s*$", prefix) and re.match(
+                r"\s+(?:to\s+)?wear\b", suffix
+            ):
+                continue
             result.setdefault(slot, set()).update(types)
+    excluded = excluded_article_types_from_prompt(text)
+    for slot in list(result):
+        result[slot].difference_update(excluded)
+        if not result[slot]:
+            del result[slot]
     return result
+
+
+def _request_matches_catalogue_item(item: RequestedItem, row: pd.Series) -> bool:
+    return (
+        str(row.get("slot", "")) == item.slot
+        and (not item.article_types or str(row.get("articleType", "")) in item.article_types)
+        and (not item.color or str(row.get("baseColour", "")) == item.color)
+    )
 
 
 _REQUEST_ITEM_PATTERNS = (
@@ -259,7 +288,7 @@ _REQUEST_ITEM_PATTERNS = (
 )
 
 
-def requested_items_from_prompt(query: str) -> List[RequestedItem]:
+def requested_items_from_prompt(query: str, gender: Optional[str] = None) -> List[RequestedItem]:
     """Parse each named product and attach the nearest explicitly named colour."""
     text = normalize_prompt_text(query)
     matches = []
@@ -271,7 +300,31 @@ def requested_items_from_prompt(query: str) -> List[RequestedItem]:
             prefix = text[max(0, match.start() - 24):match.start()]
             if re.search(r"\b(?:no|not|without|avoid|exclude(?:d)?|don't want|do not want)\s+(?:any\s+)?(?:a\s+)?$", prefix):
                 continue
-            matches.append((match.start(), match.end(), slot, types, label))
+            # Items after "what top to wear" are suggestions, not products the
+            # user explicitly asked to see as the selected/requested piece.
+            if re.search(r"\bwhat\s*$", prefix) and re.match(
+                r"(?:top|bottom|shirt|trousers?|pants?|jeans?|skirt|shoes?|dress|jacket|accessor(?:y|ies))\s+to\s+wear\b",
+                text[match.start():],
+            ):
+                continue
+            # Only text in the user's owned-item clause gets marked as owned.
+            owner_prefix = text[:match.start()]
+            owner_prefix = re.split(r"[.!?;]|\bwhat\b|\b(?:suggest|recommend|pair|style)\b", owner_prefix)[-1]
+            is_owned = bool(re.search(r"\b(?:i\s+have|i\s+own|i['’]ve\s+got|my)\b", owner_prefix))
+            # Kurta and kurti are distinct requested types; do not broaden a
+            # men's kurta request to include the women's kurti category.
+            matched_text = match.group(0).lower()
+            if "kurti" in matched_text:
+                types = {"Kurtis"}
+            elif "kurta" in matched_text:
+                types = {"Kurtas"}
+            if gender == "Men":
+                types = types - {"Kurtis", "Skirts", "Sarees", "Dresses", "Heels", "Earrings", "Bangle", "Handbags", "Clutches"}
+            elif gender == "Women":
+                types = types - {"Sherwani", "Nehru Jackets"}
+            if not types:
+                continue
+            matches.append((match.start(), match.end(), slot, types, label, is_owned))
             occupied.append((match.start(), match.end()))
     matches.sort(key=lambda item: item[0])
     if not matches:
@@ -314,16 +367,45 @@ def requested_items_from_prompt(query: str) -> List[RequestedItem]:
         # item was named first (e.g. "white shirt with blue pants").
         assigned[nearest] = color
 
+    price_ranges = []
+    range_pattern = re.compile(
+        r"\b(?:between\s+)?(?:₹\s*)?(\d[\d,]*)\s*(?:to|and|[-–])\s*(?:₹\s*)?(\d[\d,]*)\b",
+        re.I,
+    )
+    for price_match in range_pattern.finditer(text):
+        low, high = int(price_match.group(1).replace(",", "")), int(price_match.group(2).replace(",", ""))
+        price_ranges.append((price_match.start(), min(low, high), max(low, high)))
+
     result = []
-    for index, (_, _, slot, types, label) in enumerate(matches):
+    for index, (start, end, slot, types, label, is_owned) in enumerate(matches):
         color = assigned.get(index)
+        requested_range = min(
+            price_ranges,
+            key=lambda value: abs(value[0] - (start + end) / 2),
+            default=None,
+        )
         result.append(RequestedItem(
             slot=slot,
             article_types=sorted(types),
             color=color,
             label=f"{color} {label}" if color else label,
+            is_owned=is_owned,
+            min_price_inr=requested_range[1] if requested_range else None,
+            max_price_inr=requested_range[2] if requested_range else None,
         ))
     return result
+
+
+def excluded_article_types_from_prompt(query: str) -> set[str]:
+    """Return catalogue types named inside a negative item clause."""
+    text = normalize_prompt_text(query)
+    excluded: set[str] = set()
+    cue = re.compile(r"\b(?:no|not|without|avoid|exclude(?:d)?|leave out|don't want|do not want)\s+(?:any\s+)?(?:a\s+)?$", re.I)
+    for pattern, _slot, types, _label in _REQUEST_ITEM_PATTERNS:
+        for match in re.finditer(pattern, text, re.I):
+            if cue.search(text[max(0, match.start() - 32):match.start()]):
+                excluded.update(types)
+    return excluded
 
 
 def explicitly_requests_special_accessory(query: str) -> bool:
@@ -861,17 +943,38 @@ class VibeFitEngine:
         """Apply audience and explicit-item rules to a chosen catalogue tier."""
         explicit_types_by_slot = explicit_types_by_slot or {}
         same_audience = frame["gender"].isin([gender, "Unisex"])
-        allowed_types = self._gender_allowed_types(gender)
-        explicitly_named_outside_list = pd.Series(False, index=frame.index)
+        forbidden_types = set(
+            self.pairing_rules.get("gender_forbidden_types", {}).get(gender, [])
+        )
+        title_cues = self.pairing_rules.get("gender_forbidden_title_cues", {}).get(gender, [])
+        explicit_override = pd.Series(False, index=frame.index)
         for slot, types in explicit_types_by_slot.items():
-            if not types:
-                continue
-            outside_list = set(types) - self._gender_allowed_types(gender, slot)
-            if outside_list:
-                explicitly_named_outside_list |= (
-                    frame["slot"].eq(slot) & frame["articleType"].isin(outside_list)
-                )
-        return frame[same_audience | explicitly_named_outside_list]
+            permitted = (
+                set(types)
+                - self._gender_allowed_types(gender, slot)
+                - forbidden_types
+            )
+            if permitted:
+                explicit_override |= frame["slot"].eq(slot) & frame["articleType"].isin(permitted)
+        same_audience = same_audience | explicit_override
+        safe = ~frame["articleType"].isin(forbidden_types)
+        if title_cues:
+            cue_pattern = r"\b(?:" + "|".join(re.escape(cue) for cue in title_cues) + r")\b"
+            has_opposite_audience_cue = frame["productDisplayName"].fillna("").str.contains(
+                cue_pattern, case=False, regex=True
+            )
+            safe &= ~has_opposite_audience_cue | explicit_override
+        type_allowed = pd.Series(False, index=frame.index)
+        for slot in set(frame["slot"].dropna().astype(str)):
+            allowed = self._gender_allowed_types(gender, slot)
+            # Keep an explicitly requested out-of-list item as an anchor, but
+            # never let that exception override a structurally forbidden type.
+            allowed |= set(explicit_types_by_slot.get(slot, set())) - forbidden_types
+            type_allowed |= frame["slot"].eq(slot) & frame["articleType"].isin(allowed)
+        # Catalogue gender labels are not sufficient: an item that is
+        # structurally restricted to the other audience stays filtered even
+        # when its row is mislabeled as Men/Women or was explicitly named.
+        return frame[same_audience & safe & type_allowed]
 
     def _gender_current_frame(
         self, gender: str, explicit_types_by_slot: Optional[Dict[str, set[str]]] = None
@@ -892,13 +995,19 @@ class VibeFitEngine:
         gender: str,
         explicit_types_by_slot: Optional[Dict[str, set[str]]] = None,
     ) -> pd.DataFrame:
-        """Filter automatic choices; an explicitly requested type is allowed."""
+        """Apply gender guardrails to both requested and automatic choices."""
         explicit_types_by_slot = explicit_types_by_slot or {}
         keep = pd.Series(False, index=frame.index)
         for slot in set(frame["slot"].dropna().astype(str)):
             allowed = self._gender_allowed_types(gender, slot)
-            named = explicit_types_by_slot.get(slot, set())
-            keep |= frame["slot"].eq(slot) & frame["articleType"].isin(allowed | named)
+            forbidden = set(
+                self.pairing_rules.get("gender_forbidden_types", {}).get(gender, [])
+            )
+            allowed |= set(explicit_types_by_slot.get(slot, set())) - forbidden
+            keep |= (
+                frame["slot"].eq(slot)
+                & frame["articleType"].isin(allowed - forbidden)
+            )
         return frame[keep]
 
     def _style_vibe_item_score(self, idx: int, vibe: str, slot: str) -> float:
@@ -1360,7 +1469,7 @@ class VibeFitEngine:
             }
             allowed_usages = occ_to_usages.get(occ, ["casual", "smart_casual"])
 
-        requested_items = requested_items_override if requested_items_override is not None else requested_items_from_prompt(t)
+        requested_items = requested_items_override if requested_items_override is not None else requested_items_from_prompt(t, gender=gender)
         return ParsedIntent(
             raw_query=query,
             gender=gender,
@@ -1373,13 +1482,22 @@ class VibeFitEngine:
             # colour control remains a separate, soft whole-look preference.
             preferred_color=color_override or extract_color(query),
             requested_items=requested_items,
+            excluded_article_types=sorted(excluded_article_types_from_prompt(t)),
             excluded_colors=sorted(occ_rules.excluded_colors(query, COLOR_KEYWORDS)),
             budget_inr=int(budget_override or extract_budget_inr(query)),
             accessory_mode=accessory_mode,
             build_around=build_around,
         )
 
-    def _row_to_card(self, idx: int, base_url: str, *, is_requested: bool = False) -> ProductCard:
+    def _row_to_card(
+        self,
+        idx: int,
+        base_url: str,
+        *,
+        is_requested: bool = False,
+        is_owned: bool = False,
+        owned_label: Optional[str] = None,
+    ) -> ProductCard:
         r = self.cat_df.loc[idx]
         pid = int(r["id"])
         color_name = str(r["baseColour"])
@@ -1433,7 +1551,7 @@ class VibeFitEngine:
                 )
         return ProductCard(
             id=pid,
-            name=str(r["productDisplayName"]),
+            name=(f"Your {owned_label or article}" if is_owned else str(r["productDisplayName"])),
             slot=slot_name,
             article_type=article,
             gender=str(r["gender"]),
@@ -1443,18 +1561,19 @@ class VibeFitEngine:
             usage=str(r["usage"]),
             formality=int(r["formality"]),
             season=str(r["season"]),
-            platform=str(r["platform"]),
-            price_inr=int(r["price_inr"]),
-            buy_url=buy_url,
-            image_url=image_url,
-            item_only_note=item_note,
-            is_new=is_new,
-            is_older_catalogue=not is_current,
+            platform=("Your wardrobe" if is_owned else str(r["platform"])),
+            price_inr=(0 if is_owned else int(r["price_inr"])),
+            buy_url=("" if is_owned else buy_url),
+            image_url=("" if is_owned else image_url),
+            item_only_note=("Yours" if is_owned else item_note),
+            is_new=(False if is_owned else is_new),
+            is_older_catalogue=(False if is_owned else not is_current),
             style_tags=style_tags,
             source_checked_at=(str(r.get("source_checked_at", "")).strip() or None),
-            price_is_estimate=True,
-            link_kind="store_search" if is_current else "product",
-            is_requested=is_requested,
+            price_is_estimate=(False if is_owned else True),
+            link_kind=("product" if is_owned else "store_search" if is_current else "product"),
+            is_requested=(is_requested and not is_owned),
+            is_owned=is_owned,
         )
 
     def _filter_by_occasion_rules(
@@ -1707,6 +1826,9 @@ class VibeFitEngine:
 
         gender_df = self._gender_current_frame(intent.gender, requested_by_slot).copy()
         gender_df = self._apply_gender_type_rules(gender_df, intent.gender, requested_by_slot)
+        excluded_types = set(intent.excluded_article_types)
+        if excluded_types:
+            gender_df = gender_df[~gender_df["articleType"].isin(excluded_types)]
 
         rule_id = occ_rules.detect(query)
         if rule_id == "dinner" and (
@@ -1724,6 +1846,8 @@ class VibeFitEngine:
             })
             rule_gender_df = self._gender_full_frame(intent.gender, requested_by_slot).copy()
             rule_gender_df = self._apply_gender_type_rules(rule_gender_df, intent.gender, requested_by_slot)
+            if excluded_types:
+                rule_gender_df = rule_gender_df[~rule_gender_df["articleType"].isin(excluded_types)]
             return intent, self._rule_outfits(
                 intent,
                 rule,
@@ -1741,6 +1865,8 @@ class VibeFitEngine:
         strict_df = strict_df[~strict_df["baseColour"].isin(banned_colors)]
         full_gender_df = self._gender_full_frame(intent.gender, requested_by_slot).copy()
         full_gender_df = self._apply_gender_type_rules(full_gender_df, intent.gender, requested_by_slot)
+        if excluded_types:
+            full_gender_df = full_gender_df[~full_gender_df["articleType"].isin(excluded_types)]
         legacy_gender_df = full_gender_df[full_gender_df["catalogue_source"].eq("legacy")]
         legacy_strict_df = self._filter_by_occasion_rules(
             legacy_gender_df, intent.occasion, intent.venue, night=is_night
@@ -1767,14 +1893,34 @@ class VibeFitEngine:
         ]["price_inr"]
         min_beach_footwear = int(beach_footwear_prices.min()) if len(beach_footwear_prices) else 900
 
+        def owned_request_for_slot(slot_name: str) -> Optional[RequestedItem]:
+            return next((item for item in requested_items if item.slot == slot_name and item.is_owned), None)
+
+        def owned_match(index: int, slot_name: str) -> Optional[RequestedItem]:
+            row = self.cat_df.loc[index]
+            return next((
+                item for item in requested_items
+                if item.is_owned and item.slot == slot_name and _request_matches_catalogue_item(item, row)
+            ), None)
+
+        def candidate_cost(index: int, slot_name: str) -> int:
+            return 0 if owned_match(index, slot_name) else int(self.cat_df.loc[index, "price_inr"])
+
         def slot_pool(slot_name: str, max_price: int, exclude_ids: set) -> List[int]:
             # Never relax the price ceiling: doing so can make the final look
             # exceed the user's total budget before the UI has a chance to warn.
             def from_source(source: pd.DataFrame) -> pd.DataFrame:
+                slot_owner = owned_request_for_slot(slot_name)
+                exempt_owned_ids: set[int] = set()
+                if slot_owner is not None:
+                    owner_mask = source["slot"].eq(slot_name) & source["articleType"].isin(slot_owner.article_types)
+                    if slot_owner.color:
+                        owner_mask &= source["baseColour"].eq(slot_owner.color)
+                    exempt_owned_ids = set(source.loc[owner_mask, "id"].astype(int))
                 p = source[
                     (source["slot"] == slot_name)
-                    & (source["price_inr"] <= max_price)
-                    & (~source["id"].isin(exclude_ids))
+                    & ((source["price_inr"] <= max_price) | source["id"].isin(exempt_owned_ids))
+                    & (~source["id"].isin(set(exclude_ids) - exempt_owned_ids))
                 ]
                 p = self._apply_style_type_filter(p, intent, slot_name)
                 slot_requests = [item for item in requested_items if item.slot == slot_name]
@@ -1785,6 +1931,18 @@ class VibeFitEngine:
                     required_colors = {item.color for item in slot_requests if item.color}
                     if required_colors:
                         p = p[p["baseColour"].isin(required_colors)]
+                    lower_bounds = [
+                        item.min_price_inr for item in slot_requests
+                        if item.min_price_inr is not None and not item.is_owned
+                    ]
+                    upper_bounds = [
+                        item.max_price_inr for item in slot_requests
+                        if item.max_price_inr is not None and not item.is_owned
+                    ]
+                    if lower_bounds:
+                        p = p[p["price_inr"] >= max(lower_bounds)]
+                    if upper_bounds:
+                        p = p[p["price_inr"] <= min(upper_bounds)]
                 requested_types = requested_by_slot.get(slot_name)
                 if requested_types:
                     p = p[p["articleType"].isin(requested_types)]
@@ -1951,6 +2109,8 @@ class VibeFitEngine:
             remaining = intent.budget_inr
 
             def minimum_price(slot_name: str) -> Optional[int]:
+                if owned_request_for_slot(slot_name) is not None:
+                    return 0
                 candidates = self._apply_style_type_filter(
                     strict_df[strict_df["slot"] == slot_name], intent, slot_name
                 )
@@ -1961,6 +2121,12 @@ class VibeFitEngine:
                 required_colors = {item.color for item in slot_requests if item.color}
                 if required_colors:
                     candidates = candidates[candidates["baseColour"].isin(required_colors)]
+                lower_bounds = [item.min_price_inr for item in slot_requests if item.min_price_inr is not None]
+                upper_bounds = [item.max_price_inr for item in slot_requests if item.max_price_inr is not None]
+                if lower_bounds:
+                    candidates = candidates[candidates["price_inr"] >= max(lower_bounds)]
+                if upper_bounds:
+                    candidates = candidates[candidates["price_inr"] <= min(upper_bounds)]
                 if slot_name == "accessory" and not requested_specific_accessory_types(query):
                     candidates = candidates[candidates["articleType"].isin(
                         self._accessory_types_for_context(intent, is_night)
@@ -2032,7 +2198,7 @@ class VibeFitEngine:
                     continue
                 if not is_last:
                     within_slot_cap = [
-                        c for c in pool if int(self.cat_df.loc[c, "price_inr"]) <= cap
+                        c for c in pool if candidate_cost(c, slot_name) <= cap
                     ]
                     if intent.venue == "beach":
                         # Protect the core beach outfit first. Accessories are
@@ -2043,12 +2209,12 @@ class VibeFitEngine:
                         within_slot_cap = []
                         for candidate_idx in pool:
                             reserve_cap = max(0, remaining - reserve)
-                            if int(self.cat_df.loc[candidate_idx, "price_inr"]) <= min(cap, reserve_cap):
+                            if candidate_cost(candidate_idx, slot_name) <= min(cap, reserve_cap):
                                 within_slot_cap.append(candidate_idx)
                         if not within_slot_cap:
                             within_slot_cap = []
                             for candidate_idx in pool:
-                                if int(self.cat_df.loc[candidate_idx, "price_inr"]) <= max(0, remaining - reserve):
+                                if candidate_cost(candidate_idx, slot_name) <= max(0, remaining - reserve):
                                     within_slot_cap.append(candidate_idx)
                         if within_slot_cap:
                             pool = within_slot_cap
@@ -2147,7 +2313,7 @@ class VibeFitEngine:
                 if slot_name == "accessory":
                     used_accessory_types.add(str(self.cat_df.loc[choice, "articleType"]))
                 used_anchors.add(int(self.cat_df.loc[choice, "id"]))
-                spent += int(self.cat_df.loc[choice, "price_inr"])
+                spent += candidate_cost(choice, slot_name)
                 remaining = intent.budget_inr - spent
 
             # A single item is not a coordinated outfit. Omit this board when
@@ -2175,7 +2341,7 @@ class VibeFitEngine:
             if len(picked) < 2:
                 continue
             requested_indices = [
-                index for request_item in requested_items for index in picked
+                index for request_item in requested_items if not request_item.is_owned for index in picked
                 if str(self.slot_arr[index]) == request_item.slot
                 and (not request_item.article_types or str(self.cat_df.loc[index, "articleType"]) in request_item.article_types)
                 and (not request_item.color or str(self.color_arr[index]) == request_item.color)
@@ -2187,7 +2353,12 @@ class VibeFitEngine:
                 + sorted(picked, key=lambda index: slot_order.get(str(self.slot_arr[index]), 9))
             ))
             cards = [
-                self._row_to_card(index, base_url, is_requested=index in requested_indices)
+                self._row_to_card(
+                    index, base_url,
+                    is_requested=index in requested_indices,
+                    is_owned=bool(owned_match(index, str(self.slot_arr[index]))),
+                    owned_label=(owned_match(index, str(self.slot_arr[index])).label if owned_match(index, str(self.slot_arr[index])) else None),
+                )
                 for index in ordered_picked
             ]
             plats = sorted(list({c.platform for c in cards}))
@@ -2242,6 +2413,8 @@ class VibeFitEngine:
         n_outfits: int,
     ) -> List[MoodBoardOutfit]:
         frame = frame[~frame["baseColour"].isin(banned_colors)]
+        if intent.excluded_article_types:
+            frame = frame[~frame["articleType"].isin(set(intent.excluded_article_types))]
         options = occ_rules.templates(rule, intent.gender)
         requested_by_slot = requested_types_by_slot(intent.raw_query)
         for item in intent.requested_items:
@@ -2300,6 +2473,19 @@ class VibeFitEngine:
         used: set[int] = set()
         used_hero_colors: set[str] = set()
 
+        def owner_for_slot(slot_name: str) -> Optional[RequestedItem]:
+            return next((item for item in intent.requested_items if item.slot == slot_name and item.is_owned), None)
+
+        def owned_item(index: int, slot_name: str) -> Optional[RequestedItem]:
+            row = self.cat_df.loc[index]
+            return next((
+                item for item in intent.requested_items
+                if item.is_owned and item.slot == slot_name and _request_matches_catalogue_item(item, row)
+            ), None)
+
+        def item_cost(index: int, slot_name: str) -> int:
+            return 0 if owned_item(index, slot_name) else int(self.cat_df.loc[index, "price_inr"])
+
         for attempt in range(n_outfits * len(options)):
             template = options[attempt % len(options)]
             picked: List[int] = []
@@ -2329,7 +2515,7 @@ class VibeFitEngine:
                 else None
             )
             min_template_total = sum(
-                int(pool["price_inr"].min())
+                (0 if owner_for_slot(slot_name) else int(pool["price_inr"].min()))
                 for slot_name, slot_types in template
                 if len(pool := self._apply_style_type_filter(
                     self._rule_pool(frame, rule, slot_name, slot_types), intent, slot_name
@@ -2352,6 +2538,18 @@ class VibeFitEngine:
                     required_colors = {item.color for item in slot_requests if item.color}
                     if required_colors:
                         pool = pool[pool["baseColour"].isin(required_colors)]
+                    lower_bounds = [
+                        item.min_price_inr for item in slot_requests
+                        if item.min_price_inr is not None and not item.is_owned
+                    ]
+                    upper_bounds = [
+                        item.max_price_inr for item in slot_requests
+                        if item.max_price_inr is not None and not item.is_owned
+                    ]
+                    if lower_bounds:
+                        pool = pool[pool["price_inr"] >= max(lower_bounds)]
+                    if upper_bounds:
+                        pool = pool[pool["price_inr"] <= min(upper_bounds)]
                 requested_shirt = any(
                     item.slot == "top" and set(item.article_types) & {"Shirts", "Tshirts"}
                     for item in intent.requested_items
@@ -2373,7 +2571,9 @@ class VibeFitEngine:
                     and not any(next_slot == "accessory" for next_slot, _ in template[position + 1:])
                 ):
                     reserve += include_accessory_min
-                pool = pool[pool["price_inr"] <= remaining - reserve]
+                pool = pool[(pool["price_inr"] <= remaining - reserve) | pool.index.to_series().map(
+                    lambda index: owner_for_slot(slot) is not None and owned_item(int(index), slot) is not None
+                ).to_numpy()]
                 fresh = pool[~pool.index.isin(used)]
                 if len(fresh):
                     pool = fresh
@@ -2428,7 +2628,7 @@ class VibeFitEngine:
                 ], dtype=np.float32)
                 choice = indices[int(np.argmax(scores))]
                 picked.append(choice)
-                remaining -= int(self.cat_df.loc[choice, "price_inr"])
+                remaining -= item_cost(choice, slot)
                 if position == 0:
                     used_hero_colors.add(str(self.color_arr[choice]))
 
@@ -2501,7 +2701,7 @@ class VibeFitEngine:
 
             used.update(picked)
             requested_indices = [
-                index for request_item in intent.requested_items for index in picked
+                index for request_item in intent.requested_items if not request_item.is_owned for index in picked
                 if str(self.slot_arr[index]) == request_item.slot
                 and (not request_item.article_types or str(self.cat_df.loc[index, "articleType"]) in request_item.article_types)
                 and (not request_item.color or str(self.color_arr[index]) == request_item.color)
@@ -2513,7 +2713,12 @@ class VibeFitEngine:
                 + sorted(picked, key=lambda index: slot_order.get(str(self.slot_arr[index]), 9))
             ))
             cards = [
-                self._row_to_card(index, base_url, is_requested=index in requested_indices)
+                self._row_to_card(
+                    index, base_url,
+                    is_requested=index in requested_indices,
+                    is_owned=bool(owned_item(index, str(self.slot_arr[index]))),
+                    owned_label=(owned_item(index, str(self.slot_arr[index])).label if owned_item(index, str(self.slot_arr[index])) else None),
+                )
                 for index in ordered_picked
             ]
             total = sum(card.price_inr for card in cards)
@@ -2576,11 +2781,13 @@ class VibeFitEngine:
         excluded_colors: Optional[List[str]] = None,
         style_vibe: Optional[str] = None,
         requested_items: Optional[List[RequestedItem]] = None,
+        excluded_article_types: Optional[List[str]] = None,
     ) -> Tuple[List[int], int, List[SwapCandidate]]:
         locked_indices: List[int] = []
         current_slot_ids: List[int] = []
         banned_colors = {c.strip() for c in (excluded_colors or []) if c and c.strip()}
         requested_items = requested_items or []
+        excluded_types = set(excluded_article_types or [])
 
         for pid in outfit_item_ids:
             idx = self.id_to_idx.get(int(pid))
@@ -2594,7 +2801,14 @@ class VibeFitEngine:
             else:
                 locked_indices.append(idx)
 
-        locked_cost = sum(int(self.cat_df.loc[i, "price_inr"]) for i in locked_indices)
+        locked_cost = sum(
+            0 if any(
+                item.is_owned and item.slot == str(self.slot_arr[i])
+                and _request_matches_catalogue_item(item, self.cat_df.loc[i])
+                for item in requested_items
+            ) else int(self.cat_df.loc[i, "price_inr"])
+            for i in locked_indices
+        )
         rem_budget = max(0, budget_inr - locked_cost)
         banned = set(current_slot_ids) | set(exclude_ids)
 
@@ -2613,6 +2827,8 @@ class VibeFitEngine:
 
         def candidates_in(source_frame: pd.DataFrame) -> pd.DataFrame:
             strict_gender = self._filter_by_occasion_rules(source_frame, occasion, venue)
+            if excluded_types:
+                strict_gender = strict_gender[~strict_gender["articleType"].isin(excluded_types)]
             if banned_colors:
                 strict_gender = strict_gender[~strict_gender["baseColour"].isin(banned_colors)]
             slot_requests = [item for item in requested_items if item.slot == slot_to_swap]
@@ -2630,6 +2846,12 @@ class VibeFitEngine:
                 required_colors = {item.color for item in slot_requests if item.color}
                 if required_colors:
                     candidates = candidates[candidates["baseColour"].isin(required_colors)]
+                lower_bounds = [item.min_price_inr for item in slot_requests if item.min_price_inr is not None]
+                upper_bounds = [item.max_price_inr for item in slot_requests if item.max_price_inr is not None]
+                if lower_bounds:
+                    candidates = candidates[candidates["price_inr"] >= max(lower_bounds)]
+                if upper_bounds:
+                    candidates = candidates[candidates["price_inr"] <= min(upper_bounds)]
                 # A broad usage pool can be large while the exact requested
                 # product exists only under a different usage tag. Keep the
                 # item's explicit type/colour hard and use that real match.
@@ -2670,6 +2892,8 @@ class VibeFitEngine:
                 rule_frame = source_frame
                 if banned_colors:
                     rule_frame = rule_frame[~rule_frame["baseColour"].isin(banned_colors)]
+                if excluded_types:
+                    rule_frame = rule_frame[~rule_frame["articleType"].isin(excluded_types)]
                 candidates = self._rule_pool(rule_frame, rule, slot_to_swap, rule_types)
                 candidates = candidates[
                     (candidates["price_inr"] <= rem_budget)
@@ -2686,6 +2910,12 @@ class VibeFitEngine:
                 required_colors = {item.color for item in slot_requests if item.color}
                 if required_colors:
                     candidates = candidates[candidates["baseColour"].isin(required_colors)]
+                lower_bounds = [item.min_price_inr for item in slot_requests if item.min_price_inr is not None]
+                upper_bounds = [item.max_price_inr for item in slot_requests if item.max_price_inr is not None]
+                if lower_bounds:
+                    candidates = candidates[candidates["price_inr"] >= max(lower_bounds)]
+                if upper_bounds:
+                    candidates = candidates[candidates["price_inr"] <= min(upper_bounds)]
             if slot_to_swap == "footwear" and venue not in {"home", "beach"} and any(
                 self.cat_df.loc[idx, "articleType"] in {"Shirts", "Tshirts"}
                 for idx in locked_indices

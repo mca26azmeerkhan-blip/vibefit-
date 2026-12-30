@@ -183,6 +183,8 @@
   .look-tile { position:relative;height:156px;background:#fff;border-radius:16px;border:1px solid #ece6dc;overflow:hidden;padding:8px; }
   .look-tile.requested { grid-column:span 2;height:232px;border:2px solid var(--plum); }
   .look-tile img { width:100%;height:100%;object-fit:contain;display:block; }
+  .owned-placeholder { min-height:112px;display:flex;align-items:center;justify-content:center;border-radius:9px;background:linear-gradient(135deg,#f2edf5,#e7e0eb);color:#4b3658;font-weight:900;letter-spacing:.04em; }
+  .look-tile .owned-placeholder { height:100%;min-height:0; }
   .you-asked { position:absolute;top:34px;left:7px;background:var(--plum);color:#fff;padding:3px 7px;border-radius:999px;font-size:9px;font-weight:900; }
   .look-swap { position:absolute;right:7px;bottom:7px;border:0;border-radius:999px;background:#1a1426;color:white;padding:6px 10px;font-size:10px;font-weight:800;cursor:pointer; }
   .itag {
@@ -335,6 +337,7 @@
   .build-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
   .build-card { min-width:0; border:1px solid var(--line); border-radius:13px; background:#fff; padding:7px; display:flex; flex-direction:column; }
   .build-card img { width:100%; height:130px; object-fit:contain; background:#fff; border-radius:8px; }
+  .build-card .owned-placeholder { height:130px; }
   .build-card .cname { margin-top:6px; min-height:30px; }
   .build-card button, .build-actions button { min-height:44px; border:1px solid #d8c9d1; border-radius:10px; background:#fff; color:var(--plum); font-weight:800; padding:8px 10px; cursor:pointer; }
   .build-card button.selected { background:var(--plum); color:#fff; border-color:var(--plum); }
@@ -470,7 +473,7 @@ let state = {
 };
 
 function freshBuildState() {
-  return {intent:null, availableTypes:{}, anchor:null, anchorOptions:[], categories:[], picks:{}, skipped:[], accessoryMode:"auto", warnings:[], gaps:[], completed:null, undo:[], loading:false, error:null};
+  return {intent:null, availableTypes:{}, anchor:null, anchorOptions:[], categories:[], picks:{}, skipped:[], accessoryMode:"auto", warnings:[], gaps:[], completed:null, undo:[], loading:false, error:null, clarificationQuestion:null};
 }
 
 function init() {
@@ -508,7 +511,14 @@ function init() {
 }
 
 function setGender(g) {
+  const changed = state.gender != null && state.gender !== g;
   state.gender = g;
+  if (changed && state.mode === "boards") {
+    state.lastResp = null;
+    state.requestedItemsOverride = null;
+    state.activeIdx = 0;
+    showHome();
+  }
   document.getElementById("gWomen").classList.toggle("active", g === "Women");
   document.getElementById("gMen").classList.toggle("active", g === "Men");
   document.getElementById("gWomen").setAttribute("aria-pressed", String(g === "Women"));
@@ -631,6 +641,7 @@ async function startBuildLook() {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.detail || "Could not understand that request.");
     state.build.intent = data.intent;
+    state.build.clarificationQuestion = data.clarification_question || null;
     state.build.availableTypes = data.available_types_by_slot || {};
     state.build.gaps = data.catalogue_gaps || [];
     if (data.intent.gender) setGender(data.intent.gender);
@@ -930,11 +941,12 @@ function labelSlot(slot) {
 function buildItemCard(option, selectCall, selected=false) {
   const item=option.item;
   return `<article class="build-card">
-    <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">
+    ${item.is_owned?`<div class="owned-placeholder" role="img" aria-label="Your wardrobe item">Yours</div>`:`<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">`}
+    ${item.is_owned?`<span class="new-badge" style="background:#4b5563;">Yours</span>`:""}
     ${item.is_new?`<span class="new-badge">New</span>`:""}
     ${item.is_older_catalogue?`<span class="new-badge" style="background:#75645a;">Older catalogue</span>`:""}
     <div class="cname">${escapeHtml(item.name)}</div>
-    <div class="csub">${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>
+    <div class="csub">${escapeHtml(item.base_color)} · ${item.is_owned?"Owned":"Est. ₹"+Number(item.price_inr).toLocaleString("en-IN")}</div>
     ${item.item_only_note?`<div class="tap-note">${escapeHtml(item.item_only_note)}</div>`:""}
     <div class="reason">${escapeHtml(option.reason || "")}</div>
     ${item.buy_url?`<a class="tap-note" style="margin:2px 0 6px;" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a>`:""}
@@ -980,6 +992,7 @@ function renderBuildView() {
     <div class="tap-note">Parsed from your request. Correct any field before choosing products.</div>
     ${requestChips}
     ${fields}${genderQuestion}
+    ${b.clarificationQuestion?`<div class="build-warning">${escapeHtml(b.clarificationQuestion)}</div>`:""}
     <div class="build-edit">
       <label>Start item type<select id="buildItemType" onchange="applyBuildEdits()"><option value="" ${selectedItemType?'':'selected'}>${i.anchor_article_types?.length>1?`Parsed: ${escapeHtml(anchorDesc)}`:"Choose a catalogue type"}</option>${itemTypeOptions}</select></label>
       <label>Occasion<select id="buildOccasion" onchange="applyBuildEdits()">${selectOptions(BUILD_OCCASIONS,i.occasion,x=>x.replaceAll("_"," "))}</select></label>
@@ -1037,7 +1050,7 @@ function renderBuildView() {
 
   if (b.completed) {
     const completed=b.completed;
-    completePanel.innerHTML=`<section class="build-section"><h2>Your complete look</h2><div class="tap-note">${escapeHtml(completed.message)} Prices are estimates; store buttons open searches.</div><div class="build-grid">${completed.selected_items.map(item=>`<article class="build-card"><img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy"><div class="cname">${escapeHtml(item.name)}</div><div class="csub">${escapeHtml(item.article_type)} · ${escapeHtml(item.base_color)} · Est. ₹${Number(item.price_inr).toLocaleString("en-IN")}</div>${item.is_new?`<span class="new-badge">New</span>`:""}${item.is_older_catalogue?`<span class="new-badge" style="background:#75645a;">Older catalogue</span>`:""}<a class="buy-btn ${platformBadgeClass(item.platform)}" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a><button style="margin-top:6px;" onclick="removeCompletedItem(${item.id})">Remove</button></article>`).join("")}</div>
+    completePanel.innerHTML=`<section class="build-section"><h2>Your complete look</h2><div class="tap-note">${escapeHtml(completed.message)} Prices are estimates; store buttons open searches.</div><div class="build-grid">${completed.selected_items.map(item=>`<article class="build-card">${item.is_owned?`<div class="owned-placeholder" role="img" aria-label="Your wardrobe item">Yours</div>`:`<img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.name)}" loading="lazy">`}${item.is_owned?`<span class="new-badge" style="background:#4b5563;">Yours</span>`:""}<div class="cname">${escapeHtml(item.name)}</div><div class="csub">${escapeHtml(item.article_type)} · ${escapeHtml(item.base_color)} · ${item.is_owned?"Owned":"Est. ₹"+Number(item.price_inr).toLocaleString("en-IN")}</div>${item.is_new?`<span class="new-badge">New</span>`:""}${item.is_older_catalogue?`<span class="new-badge" style="background:#75645a;">Older catalogue</span>`:""}${item.buy_url?`<a class="buy-btn ${platformBadgeClass(item.platform)}" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener noreferrer">Search ${escapeHtml(item.platform)} ↗</a>`:""}<button style="margin-top:6px;" onclick="removeCompletedItem(${item.id})">Remove</button></article>`).join("")}</div>
       <div style="margin-top:10px;font-weight:900;color:var(--plum);">Total: Estimated ₹${Number(completed.total_inr).toLocaleString("en-IN")}</div>
       ${completed.missing_categories?.length?`<div class="build-warning">Could not fill: ${escapeHtml(completed.missing_categories.join(", "))}. Add matching current products or raise the budget.</div>`:""}
       ${completed.warnings?.map(warning=>`<div class="build-warning">${escapeHtml(warning)}</div>`).join("")||""}
@@ -1198,13 +1211,14 @@ function renderResults() {
   ).join("");
   const tileHtml = (it, pinNo) => `
     <div class="look-tile ${it.is_requested?'requested':''}">
-      <img src="${it.image_url}" alt="${escapeHtml(it.name)}" />
+      ${it.is_owned?`<div class="owned-placeholder" role="img" aria-label="Your wardrobe item">Yours</div>`:`<img src="${it.image_url}" alt="${escapeHtml(it.name)}" />`}
       <span style="position:absolute;top:6px;left:6px;width:21px;height:21px;border-radius:50%;background:var(--plum);color:#fff;font-size:10.5px;font-weight:800;display:flex;align-items:center;justify-content:center;">${pinNo}</span>
       ${it.is_requested ? `<span class="you-asked">You asked for</span>` : ""}
+      ${it.is_owned ? `<span class="new-badge" style="position:absolute;top:6px;right:6px;background:#4b5563;">Yours</span>` : ""}
       ${it.is_new ? `<span class="new-badge" style="position:absolute;top:6px;right:6px;">New</span>` : ""}
       ${it.is_older_catalogue ? `<span class="new-badge" style="position:absolute;top:6px;right:6px;background:#75645a;">Older catalogue</span>` : ""}
       <span class="pbadge ${platformBadgeClass(it.platform)}" style="top:auto;left:auto;bottom:6px;right:6px;font-size:8.5px;padding:2px 6px;">${escapeHtml(it.platform)}</span>
-      <button class="look-swap" onclick="openSwap('${it.slot}', ${it.id})">⇄ Swap</button>
+      ${it.is_owned?"":`<button class="look-swap" onclick="openSwap('${it.slot}', ${it.id})">⇄ Swap</button>`}
     </div>`;
   const collageInner = `<div class="look-grid">${items.map((item, index) => tileHtml(item, index + 1)).join("")}</div>`;
 
@@ -1248,7 +1262,7 @@ function renderResults() {
       ${items.map((item, idx) => `
         <div style="background:#fff;border:1px solid #e7e1d8;border-radius:14px;padding:9px;display:flex;align-items:center;gap:10px;">
           <div style="position:relative;width:54px;height:68px;background:#faf8f5;border:1px solid #ece6dc;border-radius:10px;padding:3px;flex-shrink:0;">
-            <img src="${item.image_url}" alt="${escapeHtml(item.name)}" style="width:100%;height:100%;object-fit:contain;" />
+            ${item.is_owned?`<div class="owned-placeholder" style="height:100%;font-size:10px;">Yours</div>`:`<img src="${item.image_url}" alt="${escapeHtml(item.name)}" style="width:100%;height:100%;object-fit:contain;" />`}
             <span style="position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--plum);color:#fff;font-size:9px;font-weight:800;display:flex;align-items:center;justify-content:center;">${idx+1}</span>
           </div>
           <div style="flex:1;min-width:0;">
@@ -1256,15 +1270,15 @@ function renderResults() {
               <span class="pbadge ${platformBadgeClass(item.platform)}" style="position:static;font-size:9px;padding:2px 6px;">${escapeHtml(item.platform)}</span>
               ${item.is_new ? `<span class="new-badge">New</span>` : ""}
               ${item.is_older_catalogue ? `<span class="new-badge" style="background:#75645a;">Older catalogue</span>` : ""}
+              ${item.is_owned ? `<span class="new-badge" style="background:#4b5563;">Yours</span>` : ""}
               <span style="font-size:10px;color:#666;font-weight:600;">${item.article_type}</span>
             </div>
             <div style="font-size:12px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(item.name)}</div>
-            <div style="font-size:11.5px;font-weight:800;color:var(--plum);">${item.price_is_estimate?"Est. ":""}₹${item.price_inr.toLocaleString("en-IN")} • ${item.base_color}</div>
+            <div style="font-size:11.5px;font-weight:800;color:var(--plum);">${item.is_owned?"Owned · ":item.price_is_estimate?"Est. ":""}${item.is_owned?"":`₹${item.price_inr.toLocaleString("en-IN")} · `}${item.base_color}</div>
             ${item.item_only_note ? `<div style="font-size:9.5px;color:#9b5b00;font-weight:600;">${item.item_only_note}</div>` : ""}
           </div>
           <div style="display:flex;flex-direction:column;gap:5px;">
-            <button class="swap-btn" style="padding:5px 9px;" onclick="openSwap('${item.slot}', ${item.id})">⇄ Swap</button>
-            <a class="buy-btn ${platformBadgeClass(item.platform)}" style="padding:5px 9px;justify-content:center;" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener">${item.link_kind==="store_search"?"Search":"Buy"} ↗</a>
+            ${item.is_owned?"":`<button class="swap-btn" style="padding:5px 9px;" onclick="openSwap('${item.slot}', ${item.id})">⇄ Swap</button><a class="buy-btn ${platformBadgeClass(item.platform)}" style="padding:5px 9px;justify-content:center;" href="${escapeHtml(item.buy_url)}" target="_blank" rel="noopener">${item.link_kind==="store_search"?"Search":"Buy"} ↗</a>`}
           </div>
         </div>
       `).join("")}
@@ -1327,6 +1341,7 @@ async function openSwap(slot, currentId) {
         item_id_to_swap: currentId,
         exclude_ids: [currentId],
         excluded_colors: intent.excluded_colors || [],
+        excluded_article_types: intent.excluded_article_types || [],
         requested_items: state.requestedItemsOverride || intent.requested_items || [],
         top_k: 5,
       }),

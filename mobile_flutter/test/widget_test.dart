@@ -174,6 +174,9 @@ void main() {
       'article_types': ['Trousers'],
       'color': 'Blue',
       'label': 'Blue trousers',
+      'is_owned': false,
+      'min_price_inr': null,
+      'max_price_inr': null,
     });
     expect(item.slot, 'bottom');
     expect(item.articleTypes, ['Trousers']);
@@ -183,6 +186,9 @@ void main() {
       'article_types': ['Trousers'],
       'color': 'Blue',
       'label': 'Blue trousers',
+      'is_owned': false,
+      'min_price_inr': null,
+      'max_price_inr': null,
     });
 
     final unresolvedGender = ParsedIntent.fromJson({

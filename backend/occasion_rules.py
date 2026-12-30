@@ -15,7 +15,7 @@ RULES = {
 
 KNOWN = re.compile(
     r"\b(?:date|dinner|romantic|anniversary|wedding|reception|diwali|eid|festive|"
-    r"ethnic|kurta|saree|party|cocktail|prom|farewell|birthday|formal|casual|"
+    r"ethnic|party|cocktail|prom|farewell|birthday|formal|casual|"
     r"smart casual|sports?|brunch|everyday|hangout|movie night|night out|"
     r"barbecue|bbq|cookout|beach|goa|resort|pool|vacation|office|interview|"
     r"corporate|meeting|workwear|presentation|conference|internship|gym|"

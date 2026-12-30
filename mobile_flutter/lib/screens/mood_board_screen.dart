@@ -828,7 +828,7 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
   Widget _collageTile(MoodBoardOutfit outfit, ProductCard item, int pinNo,
       {bool isHero = false}) {
     return GestureDetector(
-      onTap: _swapping ? null : () => _handleSwap(outfit, item),
+      onTap: (_swapping || item.isOwned) ? null : () => _handleSwap(outfit, item),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,
@@ -841,12 +841,17 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
           children: [
             Padding(
               padding: EdgeInsets.all(isHero ? 10 : 8),
-              child: ProductImage(
-                imageUrl: item.imageUrl,
-                semanticLabel: item.name,
-                fit: BoxFit.contain,
-                fallbackIconSize: 32,
-              ),
+              child: item.isOwned
+                  ? const Center(
+                      child: Text('Yours',
+                          style: TextStyle(
+                              color: _wine, fontWeight: FontWeight.w900)))
+                  : ProductImage(
+                      imageUrl: item.imageUrl,
+                      semanticLabel: item.name,
+                      fit: BoxFit.contain,
+                      fallbackIconSize: 32,
+                    ),
             ),
             // Numbered Shop-the-Look Pin dot
             Positioned(
@@ -884,6 +889,15 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                           color: Colors.white,
                           fontSize: 9,
                           fontWeight: FontWeight.w900)),
+                ),
+              ),
+            if (item.isOwned)
+              const Positioned(
+                top: 7,
+                right: 7,
+                child: Chip(
+                  label: Text('Yours', style: TextStyle(fontSize: 10)),
+                  visualDensity: VisualDensity.compact,
                 ),
               ),
             if (item.isNew)
@@ -980,12 +994,19 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(color: Colors.grey.shade200),
                 ),
-                child: ProductImage(
-                  imageUrl: item.imageUrl,
-                  semanticLabel: item.name,
-                  fit: BoxFit.contain,
-                  fallbackIconSize: 24,
-                ),
+                child: item.isOwned
+                    ? const Center(
+                        child: Text('Yours',
+                            style: TextStyle(
+                                color: _wine,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w900)))
+                    : ProductImage(
+                        imageUrl: item.imageUrl,
+                        semanticLabel: item.name,
+                        fit: BoxFit.contain,
+                        fallbackIconSize: 24,
+                      ),
               ),
               Positioned(
                 top: 2,
@@ -1107,7 +1128,9 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${item.priceIsEstimate ? 'Est. ' : ''}₹${item.priceInr} • ${item.baseColor}',
+                    item.isOwned
+                        ? 'Owned · ${item.baseColor}'
+                        : '${item.priceIsEstimate ? 'Est. ' : ''}₹${item.priceInr} • ${item.baseColor}',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
@@ -1126,8 +1149,9 @@ class _MoodBoardScreenState extends State<MoodBoardScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 6),
-          Column(
+          if (!item.isOwned) const SizedBox(width: 6),
+          if (!item.isOwned)
+            Column(
             children: [
               OutlinedButton(
                 onPressed: _swapping ? null : () => _handleSwap(outfit, item),
